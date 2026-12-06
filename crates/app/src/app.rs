@@ -80,6 +80,7 @@ impl std::fmt::Debug for PcUpgradeApp {
 
 impl PcUpgradeApp {
     pub fn new(ctx: &egui::Context, backend: Backend, lang: Lang, apply_compiled: bool) -> Self {
+        use_monospace_as_symbol_fallback(ctx);
         let system = load_system(ctx, &backend);
         Self {
             backend,
@@ -241,6 +242,19 @@ impl eframe::App for PcUpgradeApp {
             }
         });
     }
+}
+
+/// The bundled proportional font (Ubuntu Light) lacks symbols such as ▲ ▼ ⊞;
+/// the bundled monospace one (Hack) has them. No extra font is embedded.
+fn use_monospace_as_symbol_fallback(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let mono = fonts.families.get(&egui::FontFamily::Monospace).and_then(|f| f.first()).cloned();
+    if let (Some(mono), Some(prop)) = (mono, fonts.families.get_mut(&egui::FontFamily::Proportional))
+        && !prop.contains(&mono)
+    {
+        prop.push(mono);
+    }
+    ctx.set_fonts(fonts);
 }
 
 fn load_system(ctx: &egui::Context, backend: &Backend) -> Pending<Result<SystemInfo, SysError>> {

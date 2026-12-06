@@ -63,7 +63,7 @@ fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("PC_Upgrade")
-            .with_inner_size([960.0, 640.0])
+            .with_inner_size([1120.0, 700.0])
             .with_min_inner_size([720.0, 480.0]),
         renderer,
         centered: true,

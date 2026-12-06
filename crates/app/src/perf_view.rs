@@ -248,28 +248,27 @@ impl PerfView {
                 };
                 ui.selectable_value(&mut self.tab, tab, label);
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.checkbox(&mut self.gpu, s.perf_gpu).on_hover_text(s.perf_gpu_tooltip).changed()
-                    && let Some(sm) = &self.sampler
-                {
-                    sm.set_gpu(self.gpu);
-                }
-                let before = self.interval_ms;
-                egui::ComboBox::from_id_salt("interval").selected_text(interval_label(self.interval_ms)).show_ui(
-                    ui,
-                    |ui| {
-                        for ms in INTERVALS_MS {
-                            ui.selectable_value(&mut self.interval_ms, ms, interval_label(ms));
-                        }
-                    },
-                );
-                if before != self.interval_ms
-                    && let Some(sm) = &self.sampler
-                {
-                    sm.set_interval(self.interval_ms);
-                }
-                ui.label(s.perf_interval);
-            });
+            ui.separator();
+            ui.label(s.perf_interval);
+            let before = self.interval_ms;
+            egui::ComboBox::from_id_salt("interval").selected_text(interval_label(self.interval_ms)).show_ui(
+                ui,
+                |ui| {
+                    for ms in INTERVALS_MS {
+                        ui.selectable_value(&mut self.interval_ms, ms, interval_label(ms));
+                    }
+                },
+            );
+            if before != self.interval_ms
+                && let Some(sm) = &self.sampler
+            {
+                sm.set_interval(self.interval_ms);
+            }
+            if ui.checkbox(&mut self.gpu, s.perf_gpu).on_hover_text(s.perf_gpu_tooltip).changed()
+                && let Some(sm) = &self.sampler
+            {
+                sm.set_gpu(self.gpu);
+            }
         });
     }
 
@@ -277,8 +276,8 @@ impl PerfView {
         let s = lang.strings();
         let gpu = self.latest.as_ref().is_some_and(|x| x.gpu_enabled);
         let mut cols = vec![
-            ColSpec { col: Col::Name, label: s.col_name, width: 260.0, right: false, tip: None },
-            ColSpec { col: Col::Publisher, label: s.col_publisher, width: 170.0, right: false, tip: None },
+            ColSpec { col: Col::Name, label: s.col_name, width: 230.0, right: false, tip: None },
+            ColSpec { col: Col::Publisher, label: s.col_publisher, width: 160.0, right: false, tip: None },
             ColSpec { col: Col::Count, label: s.col_processes, width: 70.0, right: true, tip: None },
             ColSpec { col: Col::Cpu, label: s.col_cpu, width: 64.0, right: true, tip: None },
             ColSpec {
@@ -313,6 +312,8 @@ impl PerfView {
             ui.vertical(|ui| {
                 header(ui, &cols, &mut self.app_sort);
                 let mut clicked = None;
+                let spacing = ui.spacing().item_spacing.x;
+                let row_width = cols.iter().map(|c| c.width + spacing).sum::<f32>();
                 egui::ScrollArea::vertical()
                     .id_salt("apps")
                     .max_height(total_h * 0.55)
@@ -321,25 +322,36 @@ impl PerfView {
                         for g in &order[range] {
                             ui.horizontal(|ui| {
                                 let selected = self.selected.as_deref() == Some(g.key.as_str());
+                                // Whole-row selection: paint the background first, cells on top.
+                                let row = egui::Rect::from_min_size(ui.cursor().min, vec2(row_width, ROW_H));
+                                let hovered = ui.rect_contains_pointer(row);
+                                if selected || hovered {
+                                    let fill = if selected {
+                                        ui.visuals().selection.bg_fill
+                                    } else {
+                                        ui.visuals().widgets.hovered.weak_bg_fill
+                                    };
+                                    ui.painter().rect_filled(row, 2.0, fill);
+                                }
                                 let name = match g.kind() {
-                                    AppKind::App => g.name.clone(),
-                                    AppKind::Service => format!("⚙ {}", g.name),
-                                    AppKind::Windows => format!("⊞ {}", g.name),
+                                    AppKind::App => RichText::new(&g.name),
+                                    // Services and Windows parts are secondary: dimmer text, ⊞ for Windows.
+                                    AppKind::Service => RichText::new(&g.name).weak(),
+                                    AppKind::Windows => RichText::new(format!("⊞ {}", g.name)).weak(),
                                 };
                                 let kind_tip = match g.kind() {
                                     AppKind::App => g.image_name.clone(),
                                     AppKind::Service => format!("{} · {}", s.kind_service, g.services.join(", ")),
                                     AppKind::Windows => format!("{} · {}", s.kind_windows, g.image_name),
                                 };
-                                let r = ui
-                                    .add_sized(
-                                        [cols[0].width, ROW_H],
-                                        egui::Button::selectable(selected, name).truncate(),
-                                    )
-                                    .on_hover_text(kind_tip);
-                                if r.clicked() {
-                                    clicked = Some(g.key.clone());
-                                }
+                                ui.allocate_ui_with_layout(
+                                    vec2(cols[0].width, ROW_H),
+                                    Layout::left_to_right(Align::Center),
+                                    |ui| {
+                                        ui.set_width(cols[0].width);
+                                        ui.add(egui::Label::new(name).truncate().selectable(false));
+                                    },
+                                );
                                 for c in &cols[1..] {
                                     let text = match c.col {
                                         Col::Publisher => g.publisher.clone().unwrap_or_default(),
@@ -351,6 +363,12 @@ impl PerfView {
                                         _ => String::new(),
                                     };
                                     cell(ui, c, text);
+                                }
+                                let r = ui
+                                    .interact(row, ui.scope_id().with(("app_row", &g.key)), Sense::click())
+                                    .on_hover_text(kind_tip);
+                                if r.clicked() {
+                                    clicked = Some(g.key.clone());
                                 }
                             });
                         }

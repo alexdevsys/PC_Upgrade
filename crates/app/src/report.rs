@@ -123,8 +123,14 @@ pub fn markdown(r: &ReportInput<'_>) -> String {
         let _ = writeln!(out, "- {}: {f:.0}/s", s.sys_hard_faults);
     }
     for d in &r.sample.disks {
-        let _ =
-            writeln!(out, "- {} {}: {} {}", s.sys_disk, d.name, s.sys_disk_active, format_percent(l, d.active_percent));
+        let _ = writeln!(
+            out,
+            "- {} {} — {} {}",
+            s.sys_disk,
+            d.name,
+            s.sys_disk_active,
+            format_percent(l, d.active_percent)
+        );
     }
     if let (Some(rx), Some(tx)) = (r.sample.net_rx_per_sec, r.sample.net_tx_per_sec) {
         let _ = writeln!(out, "- {}: ↓ {} · ↑ {}", s.sys_network, format_rate(l, rx), format_rate(l, tx));
