@@ -1,0 +1,15 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Personal scripts and third-party binaries: never published (ADR-008)
+/legacy_scripts/
+
+# Local tooling / OS
+/.claude/settings.local.json
+*.log
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
