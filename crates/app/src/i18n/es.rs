@@ -1,0 +1,45 @@
+use super::Strings;
+
+pub static ES: Strings = Strings {
+    nav_summary: "Resumen",
+    nav_performance: "Rendimiento",
+    nav_disks: "Discos",
+    nav_startup: "Inicio y tareas",
+    nav_services: "Servicios",
+    nav_optimize: "Optimizar",
+    nav_history: "Historial",
+    nav_settings: "Ajustes",
+
+    mode_read_only: "Solo lectura",
+    mode_dry_run: "Simulación",
+    mode_apply: "Aplicar cambios",
+    mode_tooltip_no_apply: "Esta compilación no contiene código que modifique el sistema.",
+    mode_tooltip_apply: "Esta compilación puede aplicar cambios, siempre con vista previa y confirmación.",
+    demo_badge: "Datos simulados",
+    demo_tooltip: "Modo demo (--demo): los datos son de ejemplo, no de este equipo.",
+
+    summary_title: "Resumen del equipo",
+    loading: "Leyendo información del sistema…",
+    field_os: "Sistema operativo",
+    field_build: "Compilación",
+    field_cpu: "Procesador",
+    field_threads: "Hilos lógicos",
+    field_ram: "Memoria RAM",
+    field_chassis: "Tipo de equipo",
+    chassis_laptop: "Portátil",
+    chassis_desktop: "Sobremesa",
+    chassis_unknown: "Desconocido",
+    error_loading: "No se pudo leer la información del sistema",
+    requires_admin: "Requiere administrador",
+    retry: "Reintentar",
+
+    coming_soon: "Esta sección llegará en la fase",
+
+    settings_language: "Idioma",
+    settings_theme: "Tema",
+    theme_system: "Sistema",
+    theme_light: "Claro",
+    theme_dark: "Oscuro",
+    settings_about: "Acerca de",
+    about_text: "PC_Upgrade es software libre (GPL-3.0). No se conecta a internet ni envía datos.",
+};

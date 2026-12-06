@@ -1,0 +1,5 @@
+# Same compiler locally and in CI, so clippy -D warnings behaves identically.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

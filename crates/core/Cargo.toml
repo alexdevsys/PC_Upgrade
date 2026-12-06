@@ -1,0 +1,15 @@
+[package]
+name = "pcu-core"
+description = "PC_Upgrade domain model: data types, backend traits and errors. No Windows dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pcu_core"
+
+[lints]
+workspace = true

@@ -1,0 +1,33 @@
+[package]
+name = "pc_upgrade"
+description = "PC_Upgrade: transparent, reversible Windows PC diagnostics and optimisation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "pc_upgrade"
+path = "src/main.rs"
+
+[features]
+default = ["renderer-glow"]
+# Write paths + elevated broker (SAFETY §2). Never enabled in development builds.
+apply = ["pcu-sys-windows/apply"]
+# Renderers (ADR-011). Exactly one is used at run time; see `renderer()` in main.rs.
+renderer-glow = ["eframe/glow"]
+renderer-wgpu = ["eframe/wgpu"]
+
+[dependencies]
+pcu-core.workspace = true
+pcu-sys-windows.workspace = true
+pcu-sys-fake.workspace = true
+# No default features (ADR-011): no clipboard, links, system fonts, persistence or wgpu
+# unless asked for. Fewer imports also keeps the `apply` barrier test meaningful.
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "accesskit"] }
+
+[lints]
+workspace = true

@@ -57,7 +57,7 @@
 - **Alternativas:** `rust-i18n` 4.x (YAML → código, cómodo, pero búsquedas por clave de texto: una clave que falta solo se detecta en ejecución, y arrastra dependencias de compilación); `fluent` (potente para plurales y género, pero runtime y parser en el exe: excesivo para dos idiomas).
 - **Consecuencias:** un texto que falta en un idioma es un error de compilación. Añadir un tercer idioma = añadir otro `static` (el compilador señala todo lo que falta). Sin pluralización automática: se resuelve a mano en las pocas funciones que la necesiten.
 
-## ADR-011 — Renderer: `glow` por defecto, decisión final con medidas en la fase 2 · Aceptada (2026-12-06)
+## ADR-011 — Renderer: `glow` por defecto, decisión final con medidas en la fase 2 · Aceptada (2026-12-06) · Resuelta en ADR-017
 - **Contexto:** ADR-002 dejó el renderer por confirmar. En `eframe` 0.38 la feature por defecto pasó a ser **`wgpu`** (antes era `glow`), así que hay que desactivar las features por defecto para usar `glow`.
 - **Decisión:** `eframe = { default-features = false, features = ["glow", "default_fonts", "accesskit"] }`. En la fase 2 se compilan tres variantes (solo glow, solo wgpu, ambas con fallback en ejecución) y se mide con **un solo script**: tamaño del exe, RAM en reposo, tiempo hasta la primera ventana. Criterio: se queda `glow` salvo que no arranque en algún escenario de prueba (VM sin aceleración 3D, sesión de Escritorio remoto); en ese caso se añade `wgpu` (DX12, con adaptador WARP de software) **solo como fallback**, si su coste es aceptable (orientativo: ≤ +4 MB de exe y ≤ +15 MB de RAM) [verificar si eframe ya hace el fallback automáticamente cuando ambas features están activas].
 - **Alternativas:** `wgpu` por defecto (más robusto con drivers modernos y con fallback de software, pero exe y RAM mayores y arranque más lento por la inicialización del backend).
@@ -78,3 +78,33 @@
 - **Decisión:** solo el crate `windows` (con los módulos justos) en `sys-windows`, también para COM (Task Scheduler, `IFileOperation`, DXGI, WMI puntual). Procesos con **una** llamada `NtQuerySystemInformation(SystemProcessInformation)` por muestra; contadores del sistema (memoria por listas, disco activo, GPU) con PDH usando nombres en inglés (`PdhAddEnglishCounterW`); WMI solo donde no hay alternativa (SecurityCenter2, restauración del sistema). Mapa completo en `WINDOWS_APIS.md`.
 - **Alternativas:** `sysinfo` (cómodo, pero más llamadas por proceso y menos datos de los que necesitamos); `windows-sys` (más ligero de compilar, pero sin COM: obligaría a mezclar los dos crates); crate `wmi` (serde y más código para 2-3 consultas).
 - **Consecuencias:** más código propio en `sys-windows`, a cambio de menos llamadas al sistema y menos dependencias. `NtQuerySystemInformation` es API semi-documentada pero estable desde hace décadas; si fallara se cae a ToolHelp + consultas por proceso.
+
+## ADR-015 — Estructura real del workspace y del build · Aceptada (2026-12-06) · Concreta ADR-002
+- **Decisión:**
+  - Paquetes `pcu-core`, `pcu-sys-windows`, `pcu-sys-fake` y `pc_upgrade` (un crate llamado `core` chocaría con la librería estándar). `pcu-knowledge` se crea en la fase 5, cuando tenga datos.
+  - Edición 2024, resolver 3, Rust **fijado** en `rust-toolchain.toml` (1.100.1, con rustfmt y clippy): local y CI usan el mismo compilador, así `clippy -D warnings` no cambia de criterio por sorpresa. Subirlo es un commit explícito.
+  - Perfil release: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = true`. En dev, las dependencias van con `opt-level = 2` (la GUI es usable al desarrollar).
+  - **CRT estático** (`.cargo/config.toml`, `+crt-static`): sin él, el exe dependía de `vcruntime140.dll` (Visual C++ Redistributable), que no está garantizado en un Windows limpio. Un test lo vigila.
+  - **Manifiesto** embebido con el propio enlazador MSVC (`/MANIFEST:EMBED /MANIFESTINPUT`, en `app/build.rs`): `asInvoker`, DPI PerMonitorV2, rutas largas. Sin `winres`/`embed-resource` ni compilador de recursos.
+  - `Backend` guarda `Arc<dyn Trait>` (no `Box`): los hilos de trabajo clonan la fuente que necesitan sin bloquear a la UI.
+- **Consecuencias:** el exe es portable de verdad (solo DLL del sistema). Añadir icono al exe más adelante sí exigirá un recurso `.rc` (fase 9).
+
+## ADR-016 — Barrera `apply` verificada sobre la tabla de importaciones · Aceptada (2026-12-06)
+- **Decisión:** `crates/app/tests/apply_barrier.rs` lee la tabla de importaciones (normal y *delay-load*) del `pc_upgrade.exe` que compila cargo para el test, con un lector PE32+ propio (~150 líneas, sin dependencias), y falla si una compilación **sin** `apply` importa una API de escritura de la lista negra (registro, servicios, papelera, `ShellExecuteExW`, restauración, privilegios, energía, apagado, `CreateNamedPipeW`…). Un control positivo comprueba que el lector ve las APIs de lectura reales (`RegGetValueW`…), para que la barrera no pase «en vacío». Otro test exige que no haya dependencia del CRT dinámico.
+- **Ajuste de la lista:** `TerminateProcess` no puede estar: lo importa el CRT estático para `abort`. `DeleteFileW`/`MoveFileExW` tampoco (los trae `std`).
+- **Límites conocidos:** no ve escrituras por COM (Task Scheduler, `IFileOperation`) ni funciones resueltas con `GetProcAddress`. Por eso el código de escritura sigue además en módulos `#[cfg(feature = "apply")]` y se revisa a mano (fase 8).
+
+## ADR-017 — Renderer: se queda `glow`; `wgpu` solo como fallback opcional · Aceptada (2026-12-06) · Cierra ADR-011
+- **Medida** (`scripts/measure-baseline.ps1`, release, 5 arranques por variante, medianas; Windows 10 22H2 de desarrollo):
+
+  | Variante | Exe | Hasta ventana pintada | Working set | Privada | CPU en reposo (5 s) |
+  |---|---|---|---|---|---|
+  | glow | 5,30 MB | 31 ms | 56,9 MB | 83,6 MB | 0 ms |
+  | wgpu | 9,55 MB | 32 ms | 141,3 MB | 379,9 MB | 0 ms |
+  | glow + fallback wgpu | 9,74 MB | 30 ms | 60,4 MB | 86,4 MB | 0 ms |
+
+  Arranque en caliente; el primero en frío tarda 0,4-0,7 s en todas. eframe muestra la ventana tras el primer frame, así que «ventana visible» = primer frame pintado.
+- **[verificado]** eframe 0.38 **no** hace fallback automático: con las dos features elige `wgpu` por defecto y, si falla, devuelve error. El fallback lo hace nuestro `main.rs` (prueba `glow`; si falla al crear el contexto OpenGL, relanza con `wgpu` en el mismo hilo, posible porque eframe reutiliza el event loop con `run_and_return`).
+- **Decisión:** la release usa solo `glow`. `wgpu` cuesta +4,3 MB de exe y +84 MB de RAM (+296 MB privada), muy por encima del umbral de ADR-011. La variante con fallback (+4,4 MB de exe, misma RAM que glow cuando OpenGL funciona) queda **implementada y compilada en `verify.ps1`** (feature `renderer-wgpu`), pero no se distribuye mientras no haya un caso real en el que `glow` no arranque.
+- **Pendiente (fase 8):** probar `glow` en una VM sin aceleración 3D y por Escritorio remoto. Si falla en alguno, se activa el fallback en la release.
+- **Nota sobre RAM:** 57 MB de working set es más que lo previsto en ADR-002 (20-40 MB). La mayor parte es del driver OpenGL al crear el contexto; se revisará con la app ya completa (fase 8), no ahora.

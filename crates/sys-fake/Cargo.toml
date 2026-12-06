@@ -1,0 +1,18 @@
+[package]
+name = "pcu-sys-fake"
+description = "PC_Upgrade simulated backend: in-memory scenarios for tests and demo mode."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pcu_sys_fake"
+
+[dependencies]
+pcu-core.workspace = true
+
+[lints]
+workspace = true

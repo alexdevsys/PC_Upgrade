@@ -1,0 +1,45 @@
+use super::Strings;
+
+pub static EN: Strings = Strings {
+    nav_summary: "Summary",
+    nav_performance: "Performance",
+    nav_disks: "Disks",
+    nav_startup: "Startup & tasks",
+    nav_services: "Services",
+    nav_optimize: "Optimize",
+    nav_history: "History",
+    nav_settings: "Settings",
+
+    mode_read_only: "Read-only",
+    mode_dry_run: "Dry run",
+    mode_apply: "Apply changes",
+    mode_tooltip_no_apply: "This build contains no code that modifies the system.",
+    mode_tooltip_apply: "This build can apply changes, always with a preview and confirmation.",
+    demo_badge: "Simulated data",
+    demo_tooltip: "Demo mode (--demo): the data is sample data, not this computer's.",
+
+    summary_title: "Computer summary",
+    loading: "Reading system information…",
+    field_os: "Operating system",
+    field_build: "Build",
+    field_cpu: "Processor",
+    field_threads: "Logical threads",
+    field_ram: "Memory (RAM)",
+    field_chassis: "Form factor",
+    chassis_laptop: "Laptop",
+    chassis_desktop: "Desktop",
+    chassis_unknown: "Unknown",
+    error_loading: "Could not read system information",
+    requires_admin: "Requires administrator",
+    retry: "Retry",
+
+    coming_soon: "This section arrives in phase",
+
+    settings_language: "Language",
+    settings_theme: "Theme",
+    theme_system: "System",
+    theme_light: "Light",
+    theme_dark: "Dark",
+    settings_about: "About",
+    about_text: "PC_Upgrade is free software (GPL-3.0). It never connects to the internet or sends data.",
+};

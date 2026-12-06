@@ -21,6 +21,7 @@ PC_Upgrade/
    ├─ sys-fake/            # backend simulado en memoria (lectura + escritura) para tests y modo demo.
    └─ app/                 # binario `pc_upgrade.exe`: GUI eframe, i18n, orquestación de hilos, modo `--broker`.
 ```
+- Nombres de paquete (ADR-015): `pcu-core`, `pcu-sys-windows`, `pcu-sys-fake`, `pcu-knowledge` (librerías `pcu_*`; `core` a secas chocaría con la librería estándar) y `pc_upgrade` (la app). `knowledge` se crea en la fase 5, cuando haya datos que cargar.
 - Dependencias entre crates: `app → {core, knowledge, sys-windows, sys-fake}`, `sys-* → core`, `knowledge → core`. `core` no depende de ninguno.
 - Feature `apply`: se declara en `app` y se propaga a `sys-windows/apply`. `sys-fake` siempre tiene escritura (es memoria). Sin `apply` el binario **no contiene** código de escritura real ni el modo broker.
 - `sys-fake` entra en el binario final solo para el modo demo (`--demo`); si su peso importa, pasa a dev-dependency (medir en fase 2).
@@ -98,7 +99,7 @@ Traits pequeños por dominio, para que cada vista dependa solo de lo que usa:
 - Los textos largos de la base de conocimiento viven en la propia base (campos `es`/`en`), no en las tablas de la UI.
 
 ## 10. GUI (ADR-002, ADR-011)
-- `eframe` sin features por defecto: `glow`, `default_fonts`, `accesskit`. Renderer definitivo tras medir en la fase 2.
+- `eframe` sin features por defecto: `glow`, `default_fonts`, `accesskit`. Renderer: `glow` (medido en la fase 2, ADR-017); fallback `wgpu` opcional con la feature `renderer-wgpu`.
 - Navegación lateral por secciones: Resumen · Rendimiento · Discos · Inicio y tareas · Servicios · Optimizar · Historial · Ajustes.
 - Tablas grandes (procesos, archivos) con filas virtualizadas (`ScrollArea::show_rows`): solo se dibuja lo visible.
 - Treemap y gráficas dibujados con el `Painter` de egui (sin crates de gráficos).

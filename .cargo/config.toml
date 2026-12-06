@@ -1,0 +1,5 @@
+# Portable exe: link the C runtime statically so the app does not need the
+# Visual C++ Redistributable (vcruntime140.dll) installed. Checked by the
+# `exe_needs_no_vc_redistributable` test in crates/app/tests/apply_barrier.rs.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

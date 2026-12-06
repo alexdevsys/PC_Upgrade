@@ -4,7 +4,7 @@
 
 Una app de escritorio ligera y transparente para Windows 10/11 que ayuda a cualquiera a entender y mejorar su PC: ver qué consume de verdad CPU, RAM, disco, GPU y red; descubrir qué llena tus discos; revisar programas de inicio, tareas programadas y servicios; y aplicar optimizaciones seguras y reversibles.
 
-> **Estado:** desarrollo inicial (fase de planificación). Todavía no hay nada que descargar.
+> **Estado:** desarrollo inicial (esqueleto de la app: resumen en solo lectura, navegación, ES/EN, tema claro/oscuro). Todavía no hay nada que descargar.
 
 ## Principios
 - **Solo lectura por defecto.** Nada cambia hasta que hayas visto una vista previa y lo confirmes.
@@ -20,6 +20,15 @@ Una app de escritorio ligera y transparente para Windows 10/11 que ayuda a cualq
 - Programas de inicio, tareas programadas, servicios y procesos, explicados en lenguaje claro y con nivel de riesgo.
 - Perfiles de optimización: Conservador, Equilibrado, Agresivo/Gaming.
 - Interfaz en español e inglés.
+
+## Compilar desde el código
+Requiere Windows 10/11 y Rust (la versión exacta está fijada en `rust-toolchain.toml`; `rustup` la instala sola).
+
+```powershell
+cargo run --release -p pc_upgrade            # compilación de solo lectura: no puede modificar el sistema
+cargo run --release -p pc_upgrade -- --demo  # datos simulados en lugar de los de este PC
+./scripts/verify.ps1                         # fmt + clippy + tests, igual que la CI
+```
 
 ## Licencia
 [GPL-3.0](LICENSE)

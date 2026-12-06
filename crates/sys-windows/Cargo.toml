@@ -1,0 +1,36 @@
+[package]
+name = "pcu-sys-windows"
+description = "PC_Upgrade real Windows backend. Read-only unless the `apply` feature is enabled."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pcu_sys_windows"
+
+[features]
+# Write paths (registry, services, tasks, files) and the elevated broker.
+# Off in every development build (SAFETY §2). Nothing is gated yet: phase 6.
+apply = []
+
+[dependencies]
+pcu-core.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.101"
+# Only the modules actually used (ADR-014). Keep this list minimal: each feature
+# is a reviewable list of what the backend can call.
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+]
+
+[lints]
+workspace = true

@@ -3,10 +3,11 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 1 cerrada → siguiente: **Fase 2**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 2». Para la fase 2 basta con leer además `ARCHITECTURE.md` §2, §3, §9-§12.
+- **Fase actual:** 2 cerrada (pendiente de revisión del usuario y de la primera ejecución de la CI) → siguiente: **Fase 3**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 3». Para la fase 3 basta con leer además `ARCHITECTURE.md` §3-§5 y las secciones de procesos, memoria, disco y GPU de `WINDOWS_APIS.md`.
+- **Código:** `crates/{core,sys-windows,sys-fake,app}` (ADR-015). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
-- **Puntos marcados [verificar]** en `WINDOWS_APIS.md` y ADR-011: confirmarlos con código en su fase antes de depender de ellos.
+- **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
 - **Bloqueos:** ninguno.
 
 ## Fases
@@ -27,14 +28,15 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ Renderer (ADR-011: `glow`, medida final en fase 2) e i18n (ADR-010: tablas propias). Además ADR-012 (sentido de la pipe del broker) y ADR-014 (acceso a Windows).
 - Hecha sin subagentes ni búsquedas web: solo se consultaron versiones y features en crates.io (`eframe` 0.38 ya usa `wgpu` por defecto).
 
-### ☐ Fase 2 — Esqueleto
-- ☐ Workspace Cargo (ver ADR-002) con perfil release optimizado (LTO, `codegen-units=1`, `panic=abort` donde proceda, `strip`).
-- ☐ Ventana eframe mínima: navegación por secciones, tema claro/oscuro, i18n es/en.
-- ☐ Backend simulado (`fake`) y backend Windows solo lectura detrás de un trait.
-- ☐ Feature `apply` desactivada por defecto; test que verifica que sin ella no hay rutas de escritura.
-- ☐ `scripts/verify.ps1` (fmt, clippy `-D warnings`, tests) + CI en `windows-latest` que ejecuta lo mismo.
-- ☐ Medir línea base: tamaño del exe, RAM en reposo, tiempo de arranque, con las tres variantes de renderer de ADR-011, en un solo script.
-- ☐ Test de la barrera `apply` sobre la tabla de importaciones del exe (ARCHITECTURE §12).
+### ☑ Fase 2 — Esqueleto
+- ☑ Workspace Cargo (ADR-015): edición 2024, Rust fijado en `rust-toolchain.toml`, release con LTO fat, `codegen-units=1`, `panic=abort`, `strip`; CRT estático y manifiesto `asInvoker` embebido.
+- ☑ Ventana eframe: barra superior con indicador de modo («Solo lectura»/«Datos simulados»), navegación por las 8 secciones (las futuras indican su fase), tema sistema/claro/oscuro, i18n es/en (ADR-010). Resumen del equipo leído en un hilo de trabajo (la UI nunca espera).
+- ☑ Backend tras traits (`SystemInfoSource` en `core`): `sys-fake` (escenarios, `--demo`) y `sys-windows` (solo lectura: registro con `RegGetValueW`, memoria, CPU, batería).
+- ☑ Feature `apply` desactivada por defecto (en `app`, se propaga a `sys-windows`); `Mode::available` nunca ofrece «Aplicar» sin ella.
+- ☑ `scripts/verify.ps1` (fmt, clippy `-D warnings` y tests en ambas variantes + clippy de glow+wgpu) y CI en `windows-latest` que ejecuta el mismo script. **La CI aún no se ha ejecutado**: se verá con el primer push.
+- ☑ Línea base medida con un solo script (ADR-017): glow 5,3 MB / 57 MB WS / 0 CPU en reposo; se queda `glow`.
+- ☑ Barrera `apply` sobre la tabla de importaciones del exe, con control positivo y test de CRT estático (ADR-016).
+- No se ha escrito nada fuera del repo: sin persistencia de ajustes todavía (idioma y tema se eligen en cada ejecución; se guardarán en `%LOCALAPPDATA%` cuando exista el diario, fase 6).
 
 ### ☐ Fase 3 — Diagnóstico y monitorización
 - ☐ Muestreo de procesos en un hilo de fondo (una llamada al sistema por muestra, no una por proceso).
@@ -68,6 +70,7 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 ### ☐ Fase 8 — Endurecimiento y primera prueba real
 - ☐ Revisión de seguridad independiente (subagente acotado en Sonnet).
 - ☐ Casos límite: sin permisos, rutas largas, discos desconectados, idiomas del sistema, Windows 10 vs 11.
+- ☐ Renderer `glow` en VM sin aceleración 3D y por Escritorio remoto; si falla, activar el fallback `wgpu` (ADR-017). Revisar la RAM en reposo con la app completa.
 - ☐ **Prueba real**: plan escrito para el usuario (qué, riesgo, cómo revertir), punto de restauración previo y **permiso explícito**.
 
 ### ☐ Fase 9 — Documentación y release

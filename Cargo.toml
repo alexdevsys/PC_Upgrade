@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/sys-windows", "crates/sys-fake", "crates/app"]
+default-members = ["crates/core", "crates/sys-windows", "crates/sys-fake", "crates/app"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+repository = "https://github.com/alexdevsys/PC_Upgrade"
+publish = false
+
+[workspace.dependencies]
+pcu-core = { path = "crates/core" }
+pcu-sys-windows = { path = "crates/sys-windows" }
+pcu-sys-fake = { path = "crates/sys-fake" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+# Size- and speed-oriented release build (ADR-002, PLAN phase 2).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
+
+# Dependencies are optimised even in dev builds so the GUI stays responsive while developing.
+[profile.dev.package."*"]
+opt-level = 2
