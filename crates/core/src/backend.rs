@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::SystemInfoSource;
 use crate::diagnose::DiagnosticsSource;
 use crate::disk::{DirLister, VolumeSource};
+use crate::inventory::InventorySource;
 use crate::perf::PerfSource;
 
 /// The set of read-only data sources chosen at start-up (real or simulated).
@@ -20,6 +21,7 @@ pub struct Backend {
     pub diagnostics: Arc<dyn DiagnosticsSource>,
     pub volumes: Arc<dyn VolumeSource>,
     pub dirs: Arc<dyn DirLister>,
+    pub inventory: Arc<dyn InventorySource>,
 }
 
 impl fmt::Debug for Backend {

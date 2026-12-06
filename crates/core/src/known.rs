@@ -1,7 +1,9 @@
-//! Small built-in table of well-known executables used by the phase-3 detectors.
+//! Well-known executables as the phase-3 detectors see them.
 //!
-//! Temporary home: the knowledge base (ADR-013, phase 5) replaces this table and
-//! adds publisher checks so a renamed executable does not inherit a known entry.
+//! The data lives in the knowledge base (`pcu-knowledge`, `processes.toml`),
+//! which also checks the publisher so a renamed executable does not inherit a
+//! known entry (ADR-013). `core` cannot depend on it, so the detectors receive
+//! a [`KnownLookup`] function.
 
 /// What a known executable is, for the detectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,47 +22,22 @@ pub struct KnownProcess {
     pub product: &'static str,
 }
 
-const fn k(image: &'static str, kind: KnownKind, product: &'static str) -> KnownProcess {
-    KnownProcess { image, kind, product }
+/// `(image name in any case, CompanyName if known)` → detector view of it.
+pub type KnownLookup = fn(&str, Option<&str>) -> Option<KnownProcess>;
+
+/// A lookup that knows nothing (detectors that need it stay quiet).
+pub fn none(_image: &str, _publisher: Option<&str>) -> Option<KnownProcess> {
+    None
 }
 
-/// Sorted by image name (checked by a test) for binary search.
-pub static KNOWN: &[KnownProcess] = &[
-    k("brave.exe", KnownKind::Browser, "Brave"),
-    k("chrome.exe", KnownKind::Browser, "Google Chrome"),
-    k("firefox.exe", KnownKind::Browser, "Mozilla Firefox"),
-    k("gamebar.exe", KnownKind::Overlay, "Xbox Game Bar"),
-    k("gamebarftserver.exe", KnownKind::Overlay, "Xbox Game Bar"),
-    k("gameoverlayui.exe", KnownKind::Overlay, "Steam Overlay"),
-    k("msedge.exe", KnownKind::Browser, "Microsoft Edge"),
-    k("nvidia overlay.exe", KnownKind::Overlay, "NVIDIA Overlay"),
-    k("nvidia share.exe", KnownKind::Overlay, "NVIDIA Share (GeForce Experience)"),
-    k("opera.exe", KnownKind::Browser, "Opera"),
-    k("overwolf.exe", KnownKind::Overlay, "Overwolf"),
-    k("rtss.exe", KnownKind::Overlay, "RivaTuner Statistics Server"),
-    k("vivaldi.exe", KnownKind::Browser, "Vivaldi"),
-];
-
-/// Looks up an image name (any case).
-pub fn lookup(image_name: &str) -> Option<&'static KnownProcess> {
-    let lower = image_name.to_ascii_lowercase();
-    KNOWN.binary_search_by(|e| e.image.cmp(lower.as_str())).ok().map(|i| &KNOWN[i])
-}
-
+/// Small table for `core`'s own tests.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn table_is_sorted_and_unique() {
-        assert!(KNOWN.windows(2).all(|w| w[0].image < w[1].image));
-        assert!(KNOWN.iter().all(|e| e.image == e.image.to_ascii_lowercase()));
-    }
-
-    #[test]
-    fn lookup_ignores_case() {
-        assert_eq!(lookup("Chrome.EXE").map(|e| e.kind), Some(KnownKind::Browser));
-        assert_eq!(lookup("RTSS.exe").map(|e| e.kind), Some(KnownKind::Overlay));
-        assert!(lookup("notepad.exe").is_none());
-    }
+pub(crate) fn test_lookup(image: &str, _publisher: Option<&str>) -> Option<KnownProcess> {
+    const TABLE: &[KnownProcess] = &[
+        KnownProcess { image: "chrome.exe", kind: KnownKind::Browser, product: "Google Chrome" },
+        KnownProcess { image: "gamebar.exe", kind: KnownKind::Overlay, product: "Xbox Game Bar" },
+        KnownProcess { image: "gamebarftserver.exe", kind: KnownKind::Overlay, product: "Xbox Game Bar" },
+        KnownProcess { image: "rtss.exe", kind: KnownKind::Overlay, product: "RivaTuner Statistics Server" },
+    ];
+    TABLE.iter().find(|k| k.image.eq_ignore_ascii_case(image)).copied()
 }

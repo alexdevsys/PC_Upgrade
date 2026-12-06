@@ -3,9 +3,9 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 4 cerrada (pendiente de revisión del usuario: probar la vista Discos con `--demo` y en real) → siguiente: **Fase 5**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 5». Para la fase 5 basta con leer además `ARCHITECTURE.md` §3, `WINDOWS_APIS.md` §8-§10 y `KNOWLEDGE_BASE.md`.
-- **Código:** `crates/{core,sys-windows,sys-fake,app}` (ADR-015). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
+- **Fase actual:** 5 cerrada (pendiente de revisión del usuario: probar las vistas Inicio y Servicios con `--demo` y en real) → siguiente: **Fase 6**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 6». Para la fase 6 basta con leer además `SAFETY.md`, `ARCHITECTURE.md` §6-§8 y `WINDOWS_APIS.md` §13-§17.
+- **Código:** `crates/{core,knowledge,sys-windows,sys-fake,app}` (ADR-015, ADR-020). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
 - **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
 - **Bloqueos:** ninguno.
@@ -54,9 +54,16 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☐ (Opcional) lectura de la MFT: aplazada, necesita el broker elevado (fase 6+). Las carpetas sin acceso se cuentan y se indican.
 - Sin verificar a mano: el aspecto de la vista (computer-use no puede controlar el exe portable). Exe release: 5,96 MB (+0,24 MB).
 
-### ☐ Fase 5 — Inventario: inicio, tareas, servicios y procesos (solo lectura)
-- ☐ Programas de inicio (registro, carpetas, StartupApproved), tareas programadas (incluidas ocultas y de terceros), servicios con su tipo de inicio y dependencias.
-- ☐ Base de conocimiento integrada: explicación, riesgo y recomendación por perfil para cada elemento conocido; los desconocidos se marcan como tales.
+### ☑ Fase 5 — Inventario: inicio, tareas, servicios y procesos (solo lectura)
+- ☑ Tipos en `core::inventory` (puros y probados: `StartupApproved`, ejecutable desde la línea de comandos, plantillas de servicios por usuario, dependientes calculados al revés) y un solo trait `InventorySource` (ADR-020).
+- ☑ Backend real sin admin: `Run`/`RunOnce` (HKCU, HKLM 64 y 32 bits), directivas `Run`, carpetas Inicio con `.lnk` resueltos por `IShellLinkW` (sin seguir el destino), `Winlogon` solo si difiere de lo normal; estado de `StartupApproved`. Tareas por COM (incluidas ocultas, acciones, desencadenadores, cuenta, privilegios, última/próxima ejecución). Servicios con tipo de inicio (retrasado y desencadenado), descripción resuelta, binario, cuenta y dependencias. Medido en el equipo de desarrollo: inicio ~20 ms, 166 tareas ~0,4 s, 307 servicios ~0,15 s; nada denegado.
+- ☑ Base de conocimiento `pcu-knowledge` (ADR-013): TOML validado en `build.rs` → `static`. 24 servicios, 15 procesos, 15 tareas, 10 entradas de inicio, todas con fuentes. El perfil conservador nunca desactiva nada y lo de riesgo alto es «mantener» en todos (test). Lo que no está se muestra como «Desconocido», sin recomendación.
+- ☑ `core::known` ya no tiene tabla: los detectores reciben `pcu_knowledge::known_process`, que exige el editor esperado (Chrome, Edge, Firefox, Game Bar, Steam, NVIDIA).
+- ☑ Vistas Inicio (programas + tareas programadas, filtros «solo de terceros» y «solo al arrancar») y Servicios (todos / en ejecución / automáticos / de terceros / con ficha), con búsqueda, selector de perfil (solo cambia la recomendación mostrada) y panel de detalle con la ficha. Simulado: datos de ejemplo conocidos y desconocidos.
+- ☐ `cleanup.toml`: las categorías de limpieza siguen en `core::disk` (fase 4); se migran con el motor de limpieza (fase 7).
+- ☐ Condiciones `no-printer`/`no-bluetooth`/`hdd-system` aún no se detectan: se tratan como desconocidas (la recomendación queda en «mantener»).
+- Sin verificar a mano: el aspecto de las vistas (computer-use no puede abrir el exe portable) y las URL de las fuentes (escritas sin comprobarlas en la web; revisar antes de la release). Exe release: 6,48 MB (+0,52 MB).
+
 
 ### ☐ Fase 6 — Motor de acciones, diario, deshacer y elevación
 - ☐ Acciones tipadas con vista previa, estado anterior, aplicar y revertir (ver SAFETY).

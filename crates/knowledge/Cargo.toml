@@ -1,0 +1,23 @@
+[package]
+name = "pcu-knowledge"
+description = "PC_Upgrade built-in knowledge base: TOML validated and compiled to static data (ADR-013)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lib]
+name = "pcu_knowledge"
+
+[dependencies]
+pcu-core.workspace = true
+
+# Only at build time: the exe contains no TOML parser (ADR-013).
+[build-dependencies]
+toml = "1.2"
+
+[lints]
+workspace = true

@@ -29,6 +29,7 @@ crates/knowledge/
 | `recommend` | tabla por perfil | sí | `conservative`, `balanced`, `gaming` → valor según el tipo (ver abajo). `keep` = no tocar. |
 | `conditions` | lista | no | Cuándo aplica la recomendación: `laptop`, `desktop`, `no-printer`, `no-bluetooth`, `hdd-system`, `win10`, `win11`, `build>=N`… Si no se cumplen, la recomendación pasa a `keep`. |
 | `revert.es` / `revert.en` | texto | sí | Cómo se deshace (la app lo hace sola desde el historial; esto es para que el usuario lo entienda). |
+| `note.es` / `note.en` | texto | no | Nota adicional (en servicios: qué deja de funcionar, además de las dependencias que la app lee en vivo). |
 | `sources` | lista de URLs | sí (≥1) | Preferentemente documentación de Microsoft o del fabricante. |
 | `reviewed` | fecha `AAAA-MM-DD` | sí | Última revisión; la app puede marcar entradas con más de 2 años como «revisar». |
 
@@ -42,13 +43,13 @@ Lo que **no** está en la base se muestra como **«Desconocido»**: con sus dato
 | `match.name` | Nombre corto del servicio (sin distinguir mayúsculas). Para servicios por usuario, el nombre de la plantilla (`CDPUserSvc`). |
 | `default_start` | Tipo de inicio de fábrica por versión (`auto`, `auto-delayed`, `manual`, `manual-trigger`, `disabled`), para «restaurar valores de Windows». |
 | `recommend.*` | `keep`, `manual`, `disabled`. |
-| `depends_note` | Texto opcional sobre qué deja de funcionar (además de las dependencias que la app lee en vivo). |
+| `default_start` | Opcional: solo cuando el valor de fábrica es seguro (ADR-020). |
 
 ### 3.2 Procesos (`processes.toml`)
 | Campo | Descripción |
 |---|---|
 | `match.image` | Nombre del ejecutable (`OneDrive.exe`). |
-| `match.publisher` | Opcional: editor esperado; si no coincide, la app **no** aplica la entrada (evita que un malware con el mismo nombre herede una ficha «de confianza»). |
+| `match.publisher` | Opcional: fragmento en minúsculas que el `CompanyName` debe contener; si no coincide, la app **no** aplica la entrada (evita que un malware con el mismo nombre herede una ficha «de confianza»). |
 | `category` | `antivirus`, `overlay`, `browser`, `launcher`, `updater`, `system`, `driver-tool`, `sync`, `rgb`… (alimenta los detectores de la fase 3). |
 | `recommend.*` | `keep`, `close-when-gaming`, `disable-startup`, `review`. Nunca «matar» por perfil. |
 

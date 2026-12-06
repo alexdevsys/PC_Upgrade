@@ -85,7 +85,7 @@ Descartado: `CreateToolhelp32Snapshot` + `GetProcessMemoryInfo` por proceso (N+1
 |---|---|---|
 | Registro | `HKCU` y `HKLM\Software\Microsoft\Windows\CurrentVersion\Run` y `RunOnce`; `HKLM\Software\WOW6432Node\…\Run` | `RegOpenKeyExW(KEY_READ \| KEY_WOW64_64KEY)` + `RegEnumValueW`. |
 | Carpetas | `FOLDERID_Startup`, `FOLDERID_CommonStartup` | Resolver accesos directos `.lnk` con `IShellLinkW` para mostrar el destino. |
-| Estado activado/desactivado | `…\Explorer\StartupApproved\Run`, `Run32`, `StartupFolder` (HKCU y HKLM) | Valor binario de 12 bytes: primer byte par = activado, impar = desactivado (`0x02`/`0x03` habituales), seguido de un FILETIME [verificar]. **Desactivar = escribir aquí**, como el Administrador de tareas: reversible, sin borrar la entrada original. **[apply]**, **[admin]** solo para las de HKLM. |
+| Estado activado/desactivado | `…\Explorer\StartupApproved\Run`, `Run32`, `StartupFolder` (HKCU y HKLM) | Valor binario de 12 bytes: primer byte par = activado, impar = desactivado (`0x02`/`0x03` habituales), seguido de un FILETIME (comprobado en la fase 5, ADR-020). **Desactivar = escribir aquí**, como el Administrador de tareas: reversible, sin borrar la entrada original. **[apply]**, **[admin]** solo para las de HKLM. |
 | Apps de la Store | `HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\<paquete>\<tarea>` valor `State` | Solo lectura en v0.1 [verificar]. |
 | Solo mostrar (nunca editar) | `Winlogon\Shell`, `Winlogon\Userinit`, `Policies\Explorer\Run`, servicios automáticos, tareas de inicio de sesión | Se listan para dar el cuadro completo; cambiarlos queda fuera. |
 

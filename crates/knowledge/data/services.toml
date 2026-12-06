@@ -1,0 +1,311 @@
+# Windows services (KNOWLEDGE_BASE §3.1). Conservative content: when in doubt, "keep".
+# `default_start` is only filled where the factory value is certain; the rest is left out
+# on purpose (phase 7 will not offer "restore Windows defaults" for those).
+
+[[service]]
+id = "svc-sysmain"
+match.name = "SysMain"
+title = { es = "SysMain (Superfetch)", en = "SysMain (Superfetch)" }
+what = { es = "Precarga en RAM los programas que usas a menudo para que abran antes.", en = "Preloads frequently used programs into RAM so they start faster." }
+impact = { es = "Usa RAM que de otro modo estaría libre (se libera al instante si hace falta). En discos duros (HDD) puede causar mucho uso de disco justo tras el arranque.", en = "Uses otherwise free RAM (released instantly when needed). On hard drives (HDD) it may cause heavy disk use right after boot." }
+risk = "low"
+default_start = { win10 = "auto", win11 = "auto" }
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático.", en = "Set the startup type back to Automatic." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-wsearch"
+match.name = "WSearch"
+title = { es = "Windows Search", en = "Windows Search" }
+what = { es = "Indexa archivos, correo y configuración para que las búsquedas del menú Inicio y del Explorador sean instantáneas.", en = "Indexes files, mail and settings so Start menu and File Explorer searches are instant." }
+impact = { es = "Usa algo de CPU y disco mientras indexa (sobre todo tras instalar o copiar muchos archivos). Sin él, las búsquedas son mucho más lentas y Outlook busca peor.", en = "Uses some CPU and disk while indexing (mostly after installing or copying many files). Without it, searches are much slower and Outlook search degrades." }
+risk = "medium"
+default_start = { win10 = "auto-delayed", win11 = "auto-delayed" }
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático (inicio retrasado).", en = "Set the startup type back to Automatic (Delayed Start)." }
+note = { es = "Para reducir su trabajo es mejor limitar las ubicaciones indexadas que desactivarlo.", en = "To reduce its work, limiting the indexed locations is better than disabling it." }
+sources = ["https://learn.microsoft.com/windows/win32/search/-search-3x-wds-overview"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-spooler"
+match.name = "Spooler"
+title = { es = "Cola de impresión", en = "Print Spooler" }
+what = { es = "Gestiona la impresión y las impresoras, incluidas las virtuales como «Imprimir a PDF».", en = "Manages printing and printers, including virtual ones such as \"Print to PDF\"." }
+impact = { es = "Consume poco. Si se desactiva no se puede imprimir ni usar «Imprimir a PDF». Desactivarlo sin impresora reduce la superficie de ataque.", en = "Uses little. If disabled you cannot print or use \"Print to PDF\". Disabling it without a printer reduces the attack surface." }
+risk = "medium"
+default_start = { win10 = "auto", win11 = "auto" }
+recommend = { conservative = "keep", balanced = "keep", gaming = "disabled" }
+conditions = ["no-printer"]
+revert = { es = "Volver a poner el inicio en Automático e iniciarlo.", en = "Set the startup type back to Automatic and start it." }
+note = { es = "Deja de funcionar la impresión, incluida la virtual (PDF, OneNote, fax).", en = "All printing stops working, including virtual printers (PDF, OneNote, fax)." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-diagtrack"
+match.name = "DiagTrack"
+title = { es = "Experiencias del usuario y telemetría asociadas", en = "Connected User Experiences and Telemetry" }
+what = { es = "Recoge y envía a Microsoft los datos de diagnóstico de Windows.", en = "Collects and sends Windows diagnostic data to Microsoft." }
+impact = { es = "Uso bajo de CPU, disco y red en segundo plano. Desactivarlo no rompe funciones del día a día, pero Windows deja de enviar diagnósticos que usa para detectar problemas de actualizaciones.", en = "Low background CPU, disk and network use. Disabling it breaks no everyday feature, but Windows stops sending diagnostics used to catch update problems." }
+risk = "low"
+default_start = { win10 = "auto", win11 = "auto" }
+recommend = { conservative = "keep", balanced = "keep", gaming = "disabled" }
+revert = { es = "Volver a poner el inicio en Automático.", en = "Set the startup type back to Automatic." }
+sources = ["https://learn.microsoft.com/windows/privacy/configure-windows-diagnostic-data-in-your-organization"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-mapsbroker"
+match.name = "MapsBroker"
+title = { es = "Administrador de mapas descargados", en = "Downloaded Maps Manager" }
+what = { es = "Da acceso a la app Mapas a los mapas descargados para usar sin conexión.", en = "Gives the Maps app access to maps downloaded for offline use." }
+impact = { es = "Casi nada en reposo. En Manual se inicia solo cuando una app lo pide.", en = "Almost nothing while idle. Set to Manual it starts only when an app asks for it." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "manual", gaming = "manual" }
+revert = { es = "Volver a poner el inicio en Automático (inicio retrasado).", en = "Set the startup type back to Automatic (Delayed Start)." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-trkwks"
+match.name = "TrkWks"
+title = { es = "Cliente de seguimiento de vínculos distribuidos", en = "Distributed Link Tracking Client" }
+what = { es = "Mantiene los accesos directos funcionando cuando un archivo NTFS se mueve dentro del equipo o de la red.", en = "Keeps shortcuts working when an NTFS file is moved within the computer or network." }
+impact = { es = "Uso muy bajo. Sin él, algunos accesos directos a archivos movidos dejan de encontrarlos.", en = "Very low usage. Without it, some shortcuts to moved files can no longer find them." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "manual" }
+revert = { es = "Volver a poner el inicio en Automático.", en = "Set the startup type back to Automatic." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-wuauserv"
+match.name = "wuauserv"
+title = { es = "Windows Update", en = "Windows Update" }
+what = { es = "Busca, descarga e instala las actualizaciones de Windows y de otros productos de Microsoft.", en = "Finds, downloads and installs updates for Windows and other Microsoft products." }
+impact = { es = "Usa red, disco y CPU mientras actualiza. Desactivarlo deja el equipo sin parches de seguridad y Windows suele volver a activarlo.", en = "Uses network, disk and CPU while updating. Disabling it leaves the PC without security patches, and Windows usually turns it back on." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual (desencadenado).", en = "Set the startup type back to Manual (Trigger Start)." }
+note = { es = "Para que no moleste al jugar, usa las horas activas o pausa las actualizaciones desde Configuración.", en = "To keep it from interrupting games, use active hours or pause updates from Settings." }
+sources = ["https://learn.microsoft.com/windows/deployment/update/how-windows-update-works"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-windefend"
+match.name = "WinDefend"
+title = { es = "Antivirus de Microsoft Defender", en = "Microsoft Defender Antivirus" }
+what = { es = "El antivirus integrado de Windows. Si hay otro antivirus instalado, se pone en modo pasivo él solo.", en = "Windows' built-in antivirus. If another antivirus is installed, it switches itself to passive mode." }
+impact = { es = "Usa CPU y disco al analizar. No se debe desactivar a mano: con otro antivirus Windows ya lo gestiona.", en = "Uses CPU and disk while scanning. It should not be disabled by hand: with another antivirus Windows already manages it." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca lo cambia.", en = "Not applicable: the app never changes it." }
+sources = ["https://learn.microsoft.com/defender-endpoint/microsoft-defender-antivirus-windows"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-bits"
+match.name = "BITS"
+title = { es = "Servicio de transferencia inteligente en segundo plano (BITS)", en = "Background Intelligent Transfer Service (BITS)" }
+what = { es = "Descarga archivos en segundo plano usando el ancho de banda libre. Lo usan Windows Update, Defender y muchas apps.", en = "Downloads files in the background using idle bandwidth. Used by Windows Update, Defender and many apps." }
+impact = { es = "Solo trabaja cuando hay descargas pendientes. Sin él fallan actualizaciones de Windows y de otros programas.", en = "Only works when downloads are pending. Without it, Windows and app updates fail." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca lo cambia.", en = "Not applicable: the app never changes it." }
+sources = ["https://learn.microsoft.com/windows/win32/bits/background-intelligent-transfer-service-portal"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-audiosrv"
+match.name = "Audiosrv"
+title = { es = "Audio de Windows", en = "Windows Audio" }
+what = { es = "Gestiona todo el sonido del equipo.", en = "Manages all audio on the computer." }
+impact = { es = "Imprescindible: sin él no hay sonido.", en = "Essential: without it there is no sound." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca lo cambia.", en = "Not applicable: the app never changes it." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-themes"
+match.name = "Themes"
+title = { es = "Temas", en = "Themes" }
+what = { es = "Aplica los temas y efectos visuales del escritorio.", en = "Applies desktop themes and visual effects." }
+impact = { es = "Uso muy bajo. Desactivarlo no aporta rendimiento apreciable y estropea el aspecto de Windows.", en = "Very low usage. Disabling it brings no noticeable performance and breaks Windows' look." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático.", en = "Set the startup type back to Automatic." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-dps"
+match.name = "DPS"
+title = { es = "Servicio de directivas de diagnóstico", en = "Diagnostic Policy Service" }
+what = { es = "Detecta y soluciona problemas de componentes de Windows (los solucionadores de problemas dependen de él).", en = "Detects and troubleshoots Windows component problems (troubleshooters depend on it)." }
+impact = { es = "Uso bajo. Sin él no funcionan los solucionadores de problemas ni algunos diagnósticos de red.", en = "Low usage. Without it troubleshooters and some network diagnostics stop working." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático.", en = "Set the startup type back to Automatic." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-wersvc"
+match.name = "WerSvc"
+title = { es = "Informe de errores de Windows", en = "Windows Error Reporting" }
+what = { es = "Recoge información cuando un programa se bloquea y permite enviarla para buscar soluciones.", en = "Collects information when a program crashes and allows sending it to look for solutions." }
+impact = { es = "Solo se inicia cuando algo falla. No consume nada en reposo.", en = "Only starts when something crashes. Uses nothing while idle." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual (desencadenado).", en = "Set the startup type back to Manual (Trigger Start)." }
+sources = ["https://learn.microsoft.com/windows/win32/wer/windows-error-reporting"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-remoteregistry"
+match.name = "RemoteRegistry"
+title = { es = "Registro remoto", en = "Remote Registry" }
+what = { es = "Permite que otros equipos de la red lean y cambien el registro de este.", en = "Lets other computers on the network read and change this computer's registry." }
+impact = { es = "En un equipo doméstico no hace falta. Windows lo trae desactivado; si está activado, conviene saber por qué.", en = "Not needed on a home PC. Windows ships it disabled; if it is enabled, it is worth knowing why." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca lo cambia.", en = "Not applicable: the app never changes it." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-fax"
+match.name = "Fax"
+title = { es = "Fax", en = "Fax" }
+what = { es = "Envía y recibe faxes con un módem de fax.", en = "Sends and receives faxes with a fax modem." }
+impact = { es = "Está en Manual: solo se inicia si se usa, así que no consume nada.", en = "Set to Manual: it only starts when used, so it costs nothing." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual.", en = "Set the startup type back to Manual." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-xblauthmanager"
+match.name = "XblAuthManager"
+title = { es = "Administrador de autenticación de Xbox Live", en = "Xbox Live Auth Manager" }
+what = { es = "Inicia sesión en Xbox Live para los juegos y apps de Xbox y de la Microsoft Store.", en = "Signs in to Xbox Live for Xbox and Microsoft Store games and apps." }
+impact = { es = "Está en Manual: no consume nada si no juegas. Desactivarlo rompe el inicio de sesión de muchos juegos de PC Game Pass.", en = "Set to Manual: costs nothing when you are not playing. Disabling it breaks sign-in for many PC Game Pass games." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual.", en = "Set the startup type back to Manual." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-xblgamesave"
+match.name = "XblGameSave"
+title = { es = "Partida guardada en Xbox Live", en = "Xbox Live Game Save" }
+what = { es = "Sincroniza en la nube las partidas guardadas de los juegos de Xbox en PC.", en = "Syncs saved games of Xbox PC games to the cloud." }
+impact = { es = "Solo se inicia cuando un juego lo necesita. Desactivarlo puede hacer perder partidas guardadas en la nube.", en = "Only starts when a game needs it. Disabling it may lose cloud saves." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual.", en = "Set the startup type back to Manual." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-bthserv"
+match.name = "bthserv"
+title = { es = "Servicio de compatibilidad con Bluetooth", en = "Bluetooth Support Service" }
+what = { es = "Descubre y empareja dispositivos Bluetooth (auriculares, mandos, ratones).", en = "Discovers and pairs Bluetooth devices (headsets, controllers, mice)." }
+impact = { es = "Se inicia por desencadenador cuando hace falta. Sin él, los dispositivos Bluetooth dejan de funcionar.", en = "Trigger-started when needed. Without it, Bluetooth devices stop working." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual (desencadenado).", en = "Set the startup type back to Manual (Trigger Start)." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-lfsvc"
+match.name = "lfsvc"
+title = { es = "Servicio de geolocalización", en = "Geolocation Service" }
+what = { es = "Da la ubicación del equipo a las apps que tienen permiso.", en = "Provides the computer's location to apps that have permission." }
+impact = { es = "Se inicia por desencadenador. Si no quieres compartir la ubicación, es mejor desactivarla en Configuración > Privacidad.", en = "Trigger-started. If you do not want to share location, turn it off in Settings > Privacy instead." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual (desencadenado).", en = "Set the startup type back to Manual (Trigger Start)." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-retaildemo"
+match.name = "RetailDemo"
+title = { es = "Servicio de demostración comercial", en = "Retail Demo Service" }
+what = { es = "Controla el modo de demostración de los equipos expuestos en tiendas.", en = "Controls the demo mode of computers on display in shops." }
+impact = { es = "Está en Manual y no se usa en un equipo normal: no consume nada.", en = "Set to Manual and unused on a normal PC: costs nothing." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual.", en = "Set the startup type back to Manual." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-wbiosrvc"
+match.name = "WbioSrvc"
+title = { es = "Servicio biométrico de Windows", en = "Windows Biometric Service" }
+what = { es = "Lector de huellas y reconocimiento facial (Windows Hello).", en = "Fingerprint reader and face recognition (Windows Hello)." }
+impact = { es = "Uso bajo. Sin él no funciona Windows Hello con huella o cara.", en = "Low usage. Without it Windows Hello fingerprint or face sign-in stops working." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Manual (desencadenado).", en = "Set the startup type back to Manual (Trigger Start)." }
+sources = ["https://learn.microsoft.com/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-cdpusersvc"
+match.name = "CDPUserSvc"
+title = { es = "Servicio de usuario de plataforma de dispositivos conectados", en = "Connected Devices Platform User Service" }
+what = { es = "Servicio por usuario que conecta el equipo con el móvil y otros dispositivos (Enlace Móvil, portapapeles compartido, Bluetooth).", en = "Per-user service that connects the PC with your phone and other devices (Phone Link, shared clipboard, Bluetooth)." }
+impact = { es = "Uso bajo. Desactivarlo puede romper Enlace Móvil, el portapapeles en la nube y algunas funciones de notificaciones.", en = "Low usage. Disabling it may break Phone Link, cloud clipboard and some notification features." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner la plantilla en Automático.", en = "Set the template back to Automatic." }
+sources = ["https://learn.microsoft.com/windows/application-management/per-user-services-in-windows"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-onesyncsvc"
+match.name = "OneSyncSvc"
+title = { es = "Servicio de sincronización de host", en = "Sync Host" }
+what = { es = "Servicio por usuario que sincroniza correo, contactos y calendario de las apps de Windows.", en = "Per-user service that syncs mail, contacts and calendar for Windows apps." }
+impact = { es = "Uso bajo. Sin él, las apps Correo y Calendario dejan de sincronizar.", en = "Low usage. Without it the Mail and Calendar apps stop syncing." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner la plantilla en Automático (inicio retrasado).", en = "Set the template back to Automatic (Delayed Start)." }
+sources = ["https://learn.microsoft.com/windows/application-management/per-user-services-in-windows"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-edgeupdate"
+match.name = "edgeupdate"
+title = { es = "Actualización de Microsoft Edge", en = "Microsoft Edge Update" }
+what = { es = "Mantiene Microsoft Edge (y WebView2, que usan muchas apps) actualizado.", en = "Keeps Microsoft Edge (and WebView2, used by many apps) up to date." }
+impact = { es = "Se ejecuta poco tiempo de vez en cuando. Desactivarlo deja Edge y WebView2 sin parches de seguridad.", en = "Runs briefly now and then. Disabling it leaves Edge and WebView2 without security patches." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático (inicio retrasado).", en = "Set the startup type back to Automatic (Delayed Start)." }
+sources = ["https://learn.microsoft.com/deployedge/microsoft-edge-update-policies"]
+reviewed = "2026-12-06"
+
+[[service]]
+id = "svc-gupdate"
+match.name = "gupdate"
+title = { es = "Google Update", en = "Google Update" }
+what = { es = "Mantiene Google Chrome y otros productos de Google actualizados.", en = "Keeps Google Chrome and other Google products up to date." }
+impact = { es = "Se ejecuta poco tiempo de vez en cuando. Desactivarlo deja Chrome sin parches de seguridad.", en = "Runs briefly now and then. Disabling it leaves Chrome without security patches." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a poner el inicio en Automático (inicio retrasado).", en = "Set the startup type back to Automatic (Delayed Start)." }
+sources = ["https://support.google.com/chrome/a/answer/6350036"]
+reviewed = "2026-12-06"

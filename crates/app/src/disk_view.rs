@@ -693,15 +693,15 @@ fn tree_rows_flat(r: &ScanResult, expanded: &HashSet<u32>, on_disk: bool) -> Vec
     rows
 }
 
-fn header(ui: &mut Ui, text: &str, width: f32, right: bool) {
+pub(crate) fn header(ui: &mut Ui, text: &str, width: f32, right: bool) {
     cell_rich(ui, width, RichText::new(text).strong(), right);
 }
 
-fn cell(ui: &mut Ui, width: f32, text: &str, right: bool) {
+pub(crate) fn cell(ui: &mut Ui, width: f32, text: &str, right: bool) {
     cell_rich(ui, width, RichText::new(text), right);
 }
 
-fn cell_rich(ui: &mut Ui, width: f32, text: RichText, right: bool) {
+pub(crate) fn cell_rich(ui: &mut Ui, width: f32, text: RichText, right: bool) {
     let layout = if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
     ui.allocate_ui_with_layout(vec2(width, ROW_H), layout, |ui| {
         ui.set_width(width);

@@ -363,6 +363,7 @@ mod tests {
             cpu: &cpu,
             antivirus: Some(&av),
             extensions: &[],
+            known: pcu_knowledge::known_process,
         });
         let input = ReportInput {
             lang,

@@ -5,9 +5,14 @@ mod disk;
 mod en;
 mod es;
 mod findings;
+mod inventory;
 
 pub use disk::{cleanup_text, format_count, media_label, risk_label, storage_finding_text};
 pub use findings::{FindingText, finding_text};
+pub use inventory::{
+    advice_label, condition_label, format_datetime, location_label, profile_label, service_state_label, start_label,
+    startup_state_label, task_state_label, trigger_label,
+};
 
 use pcu_core::UiLanguage;
 

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/sys-windows", "crates/sys-fake", "crates/app"]
-default-members = ["crates/core", "crates/sys-windows", "crates/sys-fake", "crates/app"]
+members = ["crates/core", "crates/knowledge", "crates/sys-windows", "crates/sys-fake", "crates/app"]
+default-members = ["crates/core", "crates/knowledge", "crates/sys-windows", "crates/sys-fake", "crates/app"]
 
 [workspace.package]
 version = "0.0.1"
@@ -15,6 +15,7 @@ publish = false
 pcu-core = { path = "crates/core" }
 pcu-sys-windows = { path = "crates/sys-windows" }
 pcu-sys-fake = { path = "crates/sys-fake" }
+pcu-knowledge = { path = "crates/knowledge" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -7,11 +7,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 mod disk;
+mod inventory;
+
+pub use inventory::FakeInventory;
 
 pub use disk::{FakeDisks, FakeItem};
 
 use pcu_core::diagnose::{AntivirusProduct, BrowserExtensions, DiagnosticsSource};
 use pcu_core::disk::{DirEntry, DirLister, Volume, VolumeSource};
+use pcu_core::inventory::{InventorySource, Listing, ScheduledTask, ServiceInfo, StartupItem};
 use pcu_core::perf::{
     DiskActivity, GpuProcess, ImageInfo, MemoryStatus, PerfOptions, PerfProbe, PerfSource, RawProcess, RawSnapshot,
     ServiceProcess, SystemCounters,
@@ -62,6 +66,7 @@ pub struct Scenario {
     pub antivirus: Vec<AntivirusProduct>,
     pub extensions: Vec<BrowserExtensions>,
     pub disks: FakeDisks,
+    pub inventory: FakeInventory,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -230,6 +235,7 @@ impl Scenario {
             antivirus: vec![av("Windows Defender", true), av("Demo AV", true)],
             extensions: vec![BrowserExtensions { browser_image: "chrome.exe", count: 18 }],
             disks: FakeDisks::gaming_desktop(),
+            inventory: FakeInventory::build(true),
         }
     }
 
@@ -296,6 +302,7 @@ impl Scenario {
             antivirus: vec![av("Windows Defender", true)],
             extensions: vec![BrowserExtensions { browser_image: "msedge.exe", count: 3 }],
             disks: FakeDisks::low_ram_laptop(),
+            inventory: FakeInventory::build(false),
         }
     }
 }
@@ -325,6 +332,23 @@ impl FakeSystem {
 
     fn check(&self) -> Result<(), SysError> {
         self.fail_with.clone().map_or(Ok(()), Err)
+    }
+}
+
+impl InventorySource for FakeSystem {
+    fn startup_items(&self) -> Result<Listing<StartupItem>, SysError> {
+        self.check()?;
+        Ok(self.scenario.inventory.startup.clone())
+    }
+
+    fn scheduled_tasks(&self) -> Result<Listing<ScheduledTask>, SysError> {
+        self.check()?;
+        Ok(self.scenario.inventory.tasks.clone())
+    }
+
+    fn services(&self) -> Result<Listing<ServiceInfo>, SysError> {
+        self.check()?;
+        Ok(self.scenario.inventory.services.clone())
     }
 }
 
@@ -520,7 +544,8 @@ pub fn backend(scenario: Scenario) -> Backend {
         perf: fake.clone(),
         diagnostics: fake.clone(),
         volumes: fake.clone(),
-        dirs: fake,
+        dirs: fake.clone(),
+        inventory: fake,
     }
 }
 
@@ -578,6 +603,7 @@ mod tests {
                 cpu: &cpu,
                 antivirus: Some(&av),
                 extensions: &ext,
+                known: pcu_knowledge::known_process,
             })
             .iter()
             .map(|f| f.id())

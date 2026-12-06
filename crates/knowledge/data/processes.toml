@@ -1,0 +1,214 @@
+# Known executables (KNOWLEDGE_BASE §3.2). `match.publisher` is a lower-case fragment the
+# file's CompanyName must contain; entries with it never apply to a process whose publisher
+# is unknown or different (ADR-013). Categories `overlay` and `browser` feed the detectors.
+# The app never kills processes: advice here is informational.
+
+[[process]]
+id = "proc-chrome"
+match = { image = "chrome.exe", publisher = "google" }
+category = "browser"
+product = "Google Chrome"
+title = { es = "Google Chrome", en = "Google Chrome" }
+what = { es = "Navegador web. Abre un proceso por pestaña, extensión y servicio interno.", en = "Web browser. Runs one process per tab, extension and internal service." }
+impact = { es = "Con muchas pestañas o extensiones puede usar varios GB de RAM. Cerrar pestañas que no usas o activar el ahorro de memoria ayuda más que cerrar procesos sueltos.", en = "With many tabs or extensions it may use several GB of RAM. Closing unused tabs or turning on Memory Saver helps more than ending single processes." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://support.google.com/chrome/answer/12929150"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-msedge"
+match = { image = "msedge.exe", publisher = "microsoft" }
+category = "browser"
+product = "Microsoft Edge"
+title = { es = "Microsoft Edge", en = "Microsoft Edge" }
+what = { es = "Navegador web de Microsoft. Con el «Impulso de inicio» deja procesos abiertos aunque no haya ventanas.", en = "Microsoft's web browser. With Startup boost it keeps processes running even with no windows open." }
+impact = { es = "Con muchas pestañas puede usar varios GB de RAM. Las pestañas en suspensión reducen el consumo.", en = "With many tabs it may use several GB of RAM. Sleeping tabs reduce usage." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://learn.microsoft.com/deployedge/microsoft-edge-sleeping-tabs"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-firefox"
+match = { image = "firefox.exe", publisher = "mozilla" }
+category = "browser"
+product = "Mozilla Firefox"
+title = { es = "Mozilla Firefox", en = "Mozilla Firefox" }
+what = { es = "Navegador web. Reparte las pestañas entre varios procesos.", en = "Web browser. Spreads tabs over several processes." }
+impact = { es = "Con muchas pestañas puede usar varios GB de RAM.", en = "With many tabs it may use several GB of RAM." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://support.mozilla.org/kb/firefox-uses-too-many-cpu-resources-how-fix"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-brave"
+match.image = "brave.exe"
+category = "browser"
+product = "Brave"
+title = { es = "Brave", en = "Brave" }
+what = { es = "Navegador web basado en Chromium.", en = "Chromium-based web browser." }
+impact = { es = "Con muchas pestañas puede usar varios GB de RAM.", en = "With many tabs it may use several GB of RAM." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://brave.com/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-opera"
+match.image = "opera.exe"
+category = "browser"
+product = "Opera"
+title = { es = "Opera", en = "Opera" }
+what = { es = "Navegador web basado en Chromium.", en = "Chromium-based web browser." }
+impact = { es = "Con muchas pestañas puede usar varios GB de RAM.", en = "With many tabs it may use several GB of RAM." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://www.opera.com/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-vivaldi"
+match.image = "vivaldi.exe"
+category = "browser"
+product = "Vivaldi"
+title = { es = "Vivaldi", en = "Vivaldi" }
+what = { es = "Navegador web basado en Chromium.", en = "Chromium-based web browser." }
+impact = { es = "Con muchas pestañas puede usar varios GB de RAM.", en = "With many tabs it may use several GB of RAM." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "close-when-gaming" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://vivaldi.com/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-gamebar"
+match = { image = "gamebar.exe", publisher = "microsoft" }
+category = "overlay"
+product = "Xbox Game Bar"
+title = { es = "Xbox Game Bar", en = "Xbox Game Bar" }
+what = { es = "Superposición de Windows para capturas, grabación y widgets durante el juego (Win+G).", en = "Windows overlay for screenshots, recording and widgets while gaming (Win+G)." }
+impact = { es = "Poco consumo en reposo. La grabación en segundo plano sí cuesta rendimiento: se controla en Configuración > Juegos.", en = "Little usage while idle. Background recording does cost performance: it is controlled in Settings > Gaming." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://support.xbox.com/help/games-apps/game-setup-and-play/get-to-know-game-bar-on-windows-10"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-gamebarftserver"
+match = { image = "gamebarftserver.exe", publisher = "microsoft" }
+category = "overlay"
+product = "Xbox Game Bar"
+title = { es = "Servidor de Xbox Game Bar", en = "Xbox Game Bar server" }
+what = { es = "Proceso auxiliar de Xbox Game Bar.", en = "Helper process of Xbox Game Bar." }
+impact = { es = "Poco consumo; va y viene con Game Bar.", en = "Little usage; comes and goes with Game Bar." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://support.xbox.com/help/games-apps/game-setup-and-play/get-to-know-game-bar-on-windows-10"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-steam-overlay"
+match = { image = "gameoverlayui.exe", publisher = "valve" }
+category = "overlay"
+product = "Steam Overlay"
+title = { es = "Superposición de Steam", en = "Steam Overlay" }
+what = { es = "Interfaz de Steam dentro del juego (Mayús+Tab): chat, navegador, capturas.", en = "Steam's in-game interface (Shift+Tab): chat, browser, screenshots." }
+impact = { es = "Se inyecta en el juego. Rara vez cuesta rendimiento, pero puede chocar con otras superposiciones.", en = "Hooks into the game. Rarely costs performance, but may conflict with other overlays." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://help.steampowered.com/faqs/view/3EB5-DC5C-0B0F-7B4E"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-nvidia-overlay"
+match = { image = "nvidia overlay.exe", publisher = "nvidia" }
+category = "overlay"
+product = "NVIDIA Overlay"
+title = { es = "Superposición de NVIDIA", en = "NVIDIA Overlay" }
+what = { es = "Superposición de la app de NVIDIA (Alt+Z): grabación, filtros y estadísticas.", en = "NVIDIA app overlay (Alt+Z): recording, filters and statistics." }
+impact = { es = "Poco consumo en reposo; la repetición instantánea graba continuamente y sí cuesta algo de GPU y disco.", en = "Little usage while idle; Instant Replay records continuously and does cost some GPU and disk." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://www.nvidia.com/en-us/software/nvidia-app/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-nvidia-share"
+match = { image = "nvidia share.exe", publisher = "nvidia" }
+category = "overlay"
+product = "NVIDIA Share (GeForce Experience)"
+title = { es = "NVIDIA Share", en = "NVIDIA Share" }
+what = { es = "Superposición de GeForce Experience para grabar y compartir.", en = "GeForce Experience overlay for recording and sharing." }
+impact = { es = "Poco consumo en reposo; la repetición instantánea graba continuamente.", en = "Little usage while idle; Instant Replay records continuously." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://www.nvidia.com/en-us/geforce/geforce-experience/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-overwolf"
+match.image = "overwolf.exe"
+category = "overlay"
+product = "Overwolf"
+title = { es = "Overwolf", en = "Overwolf" }
+what = { es = "Plataforma de superposiciones y complementos para juegos.", en = "Platform for in-game overlays and add-ons." }
+impact = { es = "Sus complementos pueden usar bastante CPU y RAM mientras juegas.", en = "Its add-ons may use noticeable CPU and RAM while you play." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://www.overwolf.com/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-rtss"
+match.image = "rtss.exe"
+category = "overlay"
+product = "RivaTuner Statistics Server"
+title = { es = "RivaTuner Statistics Server", en = "RivaTuner Statistics Server" }
+what = { es = "Muestra estadísticas en pantalla y limita los FPS; suele venir con MSI Afterburner.", en = "Shows on-screen statistics and limits FPS; usually ships with MSI Afterburner." }
+impact = { es = "Coste bajo. Puede chocar con otras superposiciones o con sistemas antitrampas.", en = "Low cost. May conflict with other overlays or anti-cheat systems." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "review" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-onedrive"
+match = { image = "onedrive.exe", publisher = "microsoft" }
+category = "sync"
+product = "OneDrive"
+title = { es = "OneDrive", en = "OneDrive" }
+what = { es = "Sincroniza tus archivos con la nube de Microsoft.", en = "Syncs your files with Microsoft's cloud." }
+impact = { es = "Usa disco y red al sincronizar muchos archivos. Se puede pausar la sincronización mientras juegas.", en = "Uses disk and network when syncing many files. Sync can be paused while you play." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://support.microsoft.com/office/how-to-pause-and-resume-sync-in-onedrive-2152bfa4-a2a5-4d3a-ace8-92912fb4421e"]
+reviewed = "2026-12-06"
+
+[[process]]
+id = "proc-msmpeng"
+match = { image = "msmpeng.exe", publisher = "microsoft" }
+category = "antivirus"
+product = "Microsoft Defender Antivirus"
+title = { es = "Motor de Microsoft Defender", en = "Microsoft Defender engine" }
+what = { es = "Proceso del antivirus integrado de Windows (Antimalware Service Executable).", en = "Process of Windows' built-in antivirus (Antimalware Service Executable)." }
+impact = { es = "Usa CPU y disco al analizar, sobre todo con archivos nuevos. Excluir carpetas de juegos es posible pero reduce la protección.", en = "Uses CPU and disk while scanning, especially new files. Excluding game folders is possible but lowers protection." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Nada que deshacer: la app no actúa sobre procesos.", en = "Nothing to undo: the app does not act on processes." }
+sources = ["https://learn.microsoft.com/defender-endpoint/microsoft-defender-antivirus-windows"]
+reviewed = "2026-12-06"

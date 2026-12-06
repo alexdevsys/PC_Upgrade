@@ -187,6 +187,7 @@ impl PerfView {
                     cpu: &self.cpu_avg,
                     antivirus: av,
                     extensions: ext,
+                    known: pcu_knowledge::known_process,
                 });
                 self.latest = Some(sample);
             }

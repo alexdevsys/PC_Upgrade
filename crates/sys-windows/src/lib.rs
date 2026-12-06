@@ -7,15 +7,19 @@
 
 #![cfg(windows)]
 
+mod com;
 mod diagnostics;
 mod dialog;
 mod dirscan;
+mod inventory;
 mod pdh;
 mod perf;
 mod process;
 mod registry;
 mod services;
+mod startup;
 mod system;
+mod tasks;
 mod volumes;
 
 use std::sync::Arc;
@@ -25,6 +29,7 @@ use pcu_core::Backend;
 pub use diagnostics::WindowsDiagnostics;
 pub use dialog::save_file_dialog;
 pub use dirscan::{FindLister, HandleLister};
+pub use inventory::WindowsInventory;
 pub use perf::WindowsPerf;
 pub use system::WindowsSystem;
 pub use volumes::WindowsVolumes;
@@ -38,6 +43,7 @@ pub fn backend() -> Backend {
         diagnostics: Arc::new(WindowsDiagnostics),
         volumes: Arc::new(WindowsVolumes),
         dirs: Arc::new(HandleLister),
+        inventory: Arc::new(WindowsInventory),
     }
 }
 

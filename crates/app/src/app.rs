@@ -5,6 +5,7 @@ use pcu_core::{Backend, ChassisKind, Mode, SysError, SystemInfo};
 
 use crate::disk_view::DiskView;
 use crate::i18n::{self, Lang, Strings};
+use crate::inventory_view::InventoryView;
 use crate::perf_view::PerfView;
 use crate::worker::Pending;
 
@@ -48,8 +49,12 @@ impl Section {
     /// PLAN phase in which a placeholder section gets real content.
     fn planned_phase(self) -> Option<u8> {
         match self {
-            Section::Summary | Section::Settings | Section::Performance | Section::Disks => None,
-            Section::Startup | Section::Services => Some(5),
+            Section::Summary
+            | Section::Settings
+            | Section::Performance
+            | Section::Disks
+            | Section::Startup
+            | Section::Services => None,
             Section::History => Some(6),
             Section::Optimize => Some(7),
         }
@@ -66,6 +71,7 @@ pub struct PcUpgradeApp {
     system: Pending<Result<SystemInfo, SysError>>,
     perf: PerfView,
     disks: DiskView,
+    inventory: InventoryView,
 }
 
 impl std::fmt::Debug for PcUpgradeApp {
@@ -93,6 +99,7 @@ impl PcUpgradeApp {
             system,
             perf: PerfView::default(),
             disks: DiskView::default(),
+            inventory: InventoryView::default(),
         }
     }
 
@@ -145,6 +152,20 @@ impl PcUpgradeApp {
                 self.perf.ui(ui, self.lang, demo, system);
             }
             Section::Disks => self.disks.ui(ui, self.lang, &self.backend),
+            Section::Startup => {
+                let system = match &self.system {
+                    Pending::Ready(Ok(info)) => Some(info),
+                    _ => None,
+                };
+                self.inventory.startup_ui(ui, self.lang, &self.backend, system);
+            }
+            Section::Services => {
+                let system = match &self.system {
+                    Pending::Ready(Ok(info)) => Some(info),
+                    _ => None,
+                };
+                self.inventory.services_ui(ui, self.lang, &self.backend, system);
+            }
             Section::Settings => self.settings(ui),
             other => {
                 ui.heading(other.label(s));
@@ -233,6 +254,12 @@ impl eframe::App for PcUpgradeApp {
             self.disks.activate(ui.ctx(), &self.backend);
         }
         self.disks.poll();
+        match self.section {
+            Section::Startup => self.inventory.activate_startup(ui.ctx(), &self.backend),
+            Section::Services => self.inventory.activate_services(ui.ctx(), &self.backend),
+            _ => {}
+        }
+        self.inventory.poll();
 
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.add_space(4.0);
@@ -242,7 +269,7 @@ impl eframe::App for PcUpgradeApp {
         egui::Panel::left("navigation").resizable(false).exact_size(170.0).show(ui, |ui| self.navigation(ui));
         egui::CentralPanel::default().show(ui, |ui| {
             // These views manage their own (virtualised) scroll areas.
-            if matches!(self.section, Section::Performance | Section::Disks) {
+            if matches!(self.section, Section::Performance | Section::Disks | Section::Startup | Section::Services) {
                 self.content(ui);
             } else {
                 egui::ScrollArea::vertical().show(ui, |ui| self.content(ui));

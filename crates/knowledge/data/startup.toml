@@ -1,0 +1,123 @@
+# Startup entries (KNOWLEDGE_BASE §3.4). Match by target image and/or value (or shortcut)
+# name; a trailing `*` in `value_name` makes it a prefix. Disabling = what Task Manager does
+# (`StartupApproved`), never deleting the entry (phase 7).
+
+[[startup]]
+id = "startup-onedrive"
+match = { image = "onedrive.exe", value_name = "OneDrive" }
+title = { es = "OneDrive", en = "OneDrive" }
+what = { es = "Arranca la sincronización de tus archivos con la nube de Microsoft al iniciar sesión.", en = "Starts syncing your files with Microsoft's cloud when you sign in." }
+impact = { es = "Retrasa un poco el inicio y usa disco y red al sincronizar. Si no arranca, tus archivos dejan de sincronizarse hasta que lo abras.", en = "Slightly delays sign-in and uses disk and network while syncing. If it does not start, files stop syncing until you open it." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.microsoft.com/office/turn-off-disable-or-uninstall-onedrive-f32a17ce-3336-40fe-9c38-6efb09f944b0"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-edge-boost"
+match = { image = "msedge.exe", value_name = "MicrosoftEdgeAutoLaunch_*" }
+title = { es = "Impulso de inicio de Microsoft Edge", en = "Microsoft Edge startup boost" }
+what = { es = "Deja Edge cargado en segundo plano al iniciar sesión para que abra antes.", en = "Keeps Edge loaded in the background after sign-in so it opens faster." }
+impact = { es = "Usa RAM y algo de CPU al arrancar aunque no uses Edge. Si no lo usas a diario, no aporta nada.", en = "Uses RAM and some CPU at sign-in even if you do not use Edge. If you do not use it daily, it brings nothing." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitarlo en el inicio (o activar «Impulso de inicio» en la configuración de Edge).", en = "Re-enable it at startup (or turn on Startup boost in Edge settings)." }
+sources = ["https://learn.microsoft.com/deployedge/microsoft-edge-policies#startupboostenabled"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-teams"
+match.image = "ms-teams.exe"
+title = { es = "Microsoft Teams", en = "Microsoft Teams" }
+what = { es = "Abre Teams al iniciar sesión.", en = "Opens Teams when you sign in." }
+impact = { es = "Usa varios cientos de MB de RAM en segundo plano. Sin arranque automático, solo recibirás avisos cuando lo abras.", en = "Uses several hundred MB of RAM in the background. Without autostart you only get notifications once you open it." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.microsoft.com/windows/configure-startup-applications-in-windows-115a420a-0bff-4a6f-90e0-1934c844e473"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-spotify"
+match.image = "spotify.exe"
+title = { es = "Spotify", en = "Spotify" }
+what = { es = "Abre Spotify al iniciar sesión.", en = "Opens Spotify when you sign in." }
+impact = { es = "Usa RAM y retrasa el inicio. Se puede abrir cuando vayas a escuchar música.", en = "Uses RAM and delays sign-in. You can open it when you want to listen to music." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.spotify.com/article/desktop-app-settings/"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-discord"
+match.value_name = "Discord"
+title = { es = "Discord", en = "Discord" }
+what = { es = "Abre Discord al iniciar sesión.", en = "Opens Discord when you sign in." }
+impact = { es = "Usa varios cientos de MB de RAM. Si lo usas al jugar, arrancarlo solo es cómodo; si no, se puede abrir a mano.", en = "Uses several hundred MB of RAM. If you use it while gaming, autostart is handy; otherwise open it by hand." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "keep" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.discord.com/"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-steam"
+match.image = "steam.exe"
+title = { es = "Steam", en = "Steam" }
+what = { es = "Abre Steam al iniciar sesión y mantiene los juegos actualizados.", en = "Opens Steam when you sign in and keeps games updated." }
+impact = { es = "Usa RAM (su navegador interno) y descarga actualizaciones en segundo plano. Sin arranque automático, los juegos se actualizan al abrirlo.", en = "Uses RAM (its built-in browser) and downloads updates in the background. Without autostart, games update when you open it." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "keep" }
+revert = { es = "Volver a habilitarlo en el inicio (o en Steam > Configuración > Interfaz).", en = "Re-enable it at startup (or in Steam > Settings > Interface)." }
+sources = ["https://help.steampowered.com/"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-epic"
+match.image = "epicgameslauncher.exe"
+title = { es = "Epic Games Launcher", en = "Epic Games Launcher" }
+what = { es = "Abre el lanzador de Epic Games al iniciar sesión.", en = "Opens the Epic Games launcher when you sign in." }
+impact = { es = "Usa bastante RAM y algo de CPU en segundo plano. Se puede abrir solo cuando vayas a jugar.", en = "Uses quite some RAM and some CPU in the background. It can be opened only when you want to play." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://www.epicgames.com/help/"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-security-health"
+match = { image = "securityhealthsystray.exe", value_name = "SecurityHealth" }
+title = { es = "Icono de Seguridad de Windows", en = "Windows Security icon" }
+what = { es = "Icono de Seguridad de Windows en la bandeja del sistema, con sus avisos.", en = "Windows Security icon in the notification area, with its alerts." }
+impact = { es = "Consume muy poco. Desactivarlo no reduce la protección, pero dejas de ver avisos de seguridad.", en = "Uses very little. Disabling it does not reduce protection, but you stop seeing security alerts." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.microsoft.com/windows/stay-protected-with-windows-security-2ae0363d-0ada-c064-8b56-6a39afb6a963"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-realtek-audio"
+match.image = "rtkauduservice64.exe"
+title = { es = "Servicio de audio de Realtek", en = "Realtek audio service" }
+what = { es = "Componente del controlador de audio Realtek: detección de conectores y panel de sonido.", en = "Realtek audio driver component: jack detection and sound panel." }
+impact = { es = "Consume poco. Sin él pueden dejar de detectarse los auriculares al conectarlos.", en = "Uses little. Without it, headphones may not be detected when plugged in." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://www.realtek.com/Download/List?cate_id=593"]
+reviewed = "2026-12-06"
+
+[[startup]]
+id = "startup-itunes-helper"
+match.image = "ituneshelper.exe"
+title = { es = "Asistente de iTunes", en = "iTunes Helper" }
+what = { es = "Detecta cuándo conectas un iPhone o iPod para abrir iTunes.", en = "Detects when you connect an iPhone or iPod to open iTunes." }
+impact = { es = "Uso bajo, pero innecesario si no sincronizas dispositivos de Apple con iTunes.", en = "Low usage, but unnecessary if you do not sync Apple devices with iTunes." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitarlo en el inicio.", en = "Re-enable it at startup." }
+sources = ["https://support.apple.com/itunes"]
+reviewed = "2026-12-06"

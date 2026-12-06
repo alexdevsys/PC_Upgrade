@@ -3,7 +3,7 @@
 
 use crate::SysError;
 use crate::group::{AppGroup, AppKind, CpuAverager};
-use crate::known::{self, KnownKind};
+use crate::known::{KnownKind, KnownLookup};
 use crate::perf::{PerfSample, SystemPoint};
 
 const MIB: u64 = 1024 * 1024;
@@ -117,6 +117,8 @@ pub struct DiagnosticContext<'a> {
     /// `None` while not read yet or unavailable.
     pub antivirus: Option<&'a [AntivirusProduct]>,
     pub extensions: &'a [BrowserExtensions],
+    /// Knowledge-base lookup of executables (`pcu_knowledge::known_process`).
+    pub known: KnownLookup,
 }
 
 /// Runs every detector. Cheap (linear in the number of groups): fine once per sample.
@@ -147,7 +149,7 @@ fn overlays(ctx: &DiagnosticContext<'_>, out: &mut Vec<Finding>) {
         .sample
         .processes
         .iter()
-        .filter_map(|p| known::lookup(&p.name))
+        .filter_map(|p| (ctx.known)(&p.name, p.image.as_ref().and_then(|i| i.publisher.as_deref())))
         .filter(|k| k.kind == KnownKind::Overlay)
         .map(|k| k.product)
         .collect();
@@ -161,7 +163,10 @@ fn overlays(ctx: &DiagnosticContext<'_>, out: &mut Vec<Finding>) {
 fn browsers(ctx: &DiagnosticContext<'_>, out: &mut Vec<Finding>) {
     let total = ctx.sample.memory.total;
     for g in ctx.groups.iter().filter(|g| g.kind() == AppKind::App) {
-        let Some(k) = known::lookup(&g.image_name).filter(|k| k.kind == KnownKind::Browser) else { continue };
+        let Some(k) = (ctx.known)(&g.image_name, g.publisher.as_deref()).filter(|k| k.kind == KnownKind::Browser)
+        else {
+            continue;
+        };
         let extensions = ctx.extensions.iter().find(|e| e.browser_image == k.image).map(|e| e.count);
         let memory_heavy =
             total > 0 && g.private_working_set as f64 >= total as f64 * f64::from(thresholds::BROWSER_MEMORY_SHARE);
@@ -259,7 +264,15 @@ mod tests {
         let groups = group_processes(sample);
         let mut cpu = CpuAverager::new();
         cpu.update(&groups);
-        diagnose(&DiagnosticContext { sample, groups: &groups, history, cpu: &cpu, antivirus: av, extensions: &[] })
+        diagnose(&DiagnosticContext {
+            sample,
+            groups: &groups,
+            history,
+            cpu: &cpu,
+            antivirus: av,
+            extensions: &[],
+            known: crate::known::test_lookup,
+        })
     }
 
     fn base() -> PerfSample {

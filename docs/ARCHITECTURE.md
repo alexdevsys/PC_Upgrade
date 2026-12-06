@@ -35,7 +35,7 @@ Traits pequeños por dominio, para que cada vista dependa solo de lo que usa:
 | `PerfSource` | `PerfSample` (CPU/RAM/disco por proceso + totales), opcional GPU/red | 3 |
 | `VolumeSource` | unidades, espacio, tipo de disco (HDD/SATA SSD/NVMe) | 4 |
 | `DirScanner` | árbol de tamaños (cancelable, con progreso) | 4 |
-| `StartupSource` / `TaskSource` / `ServiceSource` | inventarios | 5 |
+| `InventorySource` | inventarios de inicio, tareas y servicios (ADR-020) | 5 |
 | `Applier` (`#[cfg(feature = "apply")]` en sys-windows) | `apply(&Action) -> Result<PriorState>`, `revert(&JournalEntry)` | 6 |
 
 - `sys-windows` y `sys-fake` implementan todos. La app guarda un `Backend` (struct con `Box<dyn Trait + Send + Sync>` por dominio) elegido al arrancar (`--demo` → fake).

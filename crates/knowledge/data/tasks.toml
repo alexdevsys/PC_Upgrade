@@ -1,0 +1,183 @@
+# Scheduled tasks (KNOWLEDGE_BASE §3.3). `match.path` is a full path, or a folder/prefix
+# ending in `*`. An exact path wins over a prefix. Tasks are never deleted, only disabled
+# (phase 7), and only where the entry says so.
+
+[[task]]
+id = "task-ceip"
+match.path = "\\Microsoft\\Windows\\Customer Experience Improvement Program\\*"
+title = { es = "Programa para la mejora de la experiencia del cliente", en = "Customer Experience Improvement Program" }
+what = { es = "Tareas que recopilan datos de uso del sistema y de los dispositivos USB para enviarlos a Microsoft.", en = "Tasks that collect system and USB device usage data to send to Microsoft." }
+impact = { es = "Se ejecutan en segundo plano unos minutos al día. Desactivarlas no afecta a ninguna función.", en = "Run in the background a few minutes a day. Disabling them affects no feature." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitar las tareas desde el historial.", en = "Re-enable the tasks from the history." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-compat-appraiser"
+match.path = "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser"
+title = { es = "Evaluador de compatibilidad de Microsoft", en = "Microsoft Compatibility Appraiser" }
+what = { es = "Analiza los programas instalados para comprobar su compatibilidad con futuras versiones de Windows y envía el resultado.", en = "Scans installed programs to check compatibility with future Windows versions and reports the result." }
+impact = { es = "Puede usar mucha CPU y disco durante varios minutos. Sin ella, Windows Update tiene menos información para ofrecer actualizaciones de versión.", en = "May use a lot of CPU and disk for several minutes. Without it, Windows Update has less information to offer feature updates." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "disabled" }
+revert = { es = "Volver a habilitar la tarea desde el historial.", en = "Re-enable the task from the history." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-program-data-updater"
+match.path = "\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater"
+title = { es = "Actualizador de datos de programas", en = "ProgramDataUpdater" }
+what = { es = "Recoge datos de uso de programas para el programa de mejora de la experiencia del cliente.", en = "Collects program usage data for the Customer Experience Improvement Program." }
+impact = { es = "Uso bajo en segundo plano. Desactivarla no afecta a ninguna función. No existe en todas las versiones.", en = "Low background usage. Disabling it affects no feature. Not present in every version." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitar la tarea desde el historial.", en = "Re-enable the task from the history." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-autochk-proxy"
+match.path = "\\Microsoft\\Windows\\Autochk\\Proxy"
+title = { es = "Proxy de Autochk", en = "Autochk Proxy" }
+what = { es = "Envía al programa de mejora de la experiencia los datos de comprobación de disco del arranque.", en = "Sends boot-time disk check data to the Customer Experience Improvement Program." }
+impact = { es = "Uso mínimo. Desactivarla no impide que Windows compruebe el disco cuando hace falta.", en = "Minimal usage. Disabling it does not stop Windows from checking the disk when needed." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitar la tarea desde el historial.", en = "Re-enable the task from the history." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-feedback-siuf"
+match.path = "\\Microsoft\\Windows\\Feedback\\Siuf\\*"
+title = { es = "Encuestas de comentarios de Windows", en = "Windows feedback surveys" }
+what = { es = "Programa las preguntas de opinión de Windows y envía los resultados.", en = "Schedules Windows feedback questions and sends the results." }
+impact = { es = "Uso mínimo. Desactivarlas no afecta a ninguna función.", en = "Minimal usage. Disabling them affects no feature." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "disabled", gaming = "disabled" }
+revert = { es = "Volver a habilitar las tareas desde el historial.", en = "Re-enable the tasks from the history." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-defrag"
+match.path = "\\Microsoft\\Windows\\Defrag\\ScheduledDefrag"
+title = { es = "Optimización de unidades programada", en = "Scheduled drive optimisation" }
+what = { es = "Optimiza las unidades: en SSD envía TRIM (no desfragmenta) y en discos duros desfragmenta.", en = "Optimises drives: sends TRIM on SSDs (no defragmentation) and defragments hard drives." }
+impact = { es = "Se ejecuta en mantenimiento, con el equipo inactivo. Desactivarla empeora el rendimiento con el tiempo, también en SSD.", en = "Runs during maintenance, while the PC is idle. Disabling it degrades performance over time, SSDs included." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar la tarea.", en = "Re-enable the task." }
+sources = ["https://learn.microsoft.com/windows-server/administration/windows-commands/defrag"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-defender"
+match.path = "\\Microsoft\\Windows\\Windows Defender\\*"
+title = { es = "Tareas de Microsoft Defender", en = "Microsoft Defender tasks" }
+what = { es = "Análisis programados, limpieza y verificación del antivirus integrado.", en = "Scheduled scans, cleanup and verification of the built-in antivirus." }
+impact = { es = "Los análisis usan CPU y disco, normalmente con el equipo inactivo. Desactivarlas reduce la protección.", en = "Scans use CPU and disk, usually while the PC is idle. Disabling them lowers protection." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca las cambia.", en = "Not applicable: the app never changes them." }
+sources = ["https://learn.microsoft.com/defender-endpoint/schedule-antivirus-scans"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-update-orchestrator"
+match.path = "\\Microsoft\\Windows\\UpdateOrchestrator\\*"
+title = { es = "Orquestador de actualizaciones", en = "Update Orchestrator" }
+what = { es = "Busca, descarga e instala actualizaciones de Windows y programa los reinicios.", en = "Scans for, downloads and installs Windows updates and schedules restarts." }
+impact = { es = "Imprescindible para recibir parches de seguridad. Muchas de estas tareas solo se pueden leer como administrador.", en = "Essential to receive security patches. Many of these tasks can only be read as administrator." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca las cambia.", en = "Not applicable: the app never changes them." }
+sources = ["https://learn.microsoft.com/windows/deployment/update/how-windows-update-works"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-windowsupdate"
+match.path = "\\Microsoft\\Windows\\WindowsUpdate\\*"
+title = { es = "Windows Update", en = "Windows Update" }
+what = { es = "Tareas de Windows Update.", en = "Windows Update tasks." }
+impact = { es = "Imprescindibles para recibir parches de seguridad.", en = "Essential to receive security patches." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca las cambia.", en = "Not applicable: the app never changes them." }
+sources = ["https://learn.microsoft.com/windows/deployment/update/how-windows-update-works"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-system-restore"
+match.path = "\\Microsoft\\Windows\\SystemRestore\\SR"
+title = { es = "Puntos de restauración programados", en = "Scheduled restore points" }
+what = { es = "Crea puntos de restauración del sistema periódicamente.", en = "Creates system restore points periodically." }
+impact = { es = "Uso puntual de disco. Desactivarla te deja con menos formas de volver atrás si algo falla.", en = "Occasional disk use. Disabling it leaves fewer ways to go back if something breaks." }
+risk = "high"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "No aplica: la app nunca la cambia.", en = "Not applicable: the app never changes it." }
+sources = ["https://learn.microsoft.com/windows/win32/sr/system-restore"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-memory-diagnostic"
+match.path = "\\Microsoft\\Windows\\MemoryDiagnostic\\*"
+title = { es = "Diagnóstico de memoria", en = "Memory diagnostic" }
+what = { es = "Comprueba si hay resultados del diagnóstico de memoria de Windows y avisa de errores de RAM.", en = "Checks for Windows Memory Diagnostic results and reports RAM errors." }
+impact = { es = "Uso mínimo. Útil para detectar RAM defectuosa.", en = "Minimal usage. Useful to detect faulty RAM." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar las tareas.", en = "Re-enable the tasks." }
+sources = ["https://learn.microsoft.com/troubleshoot/windows-client/performance/windows-memory-diagnostic"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-maps"
+match.path = "\\Microsoft\\Windows\\Maps\\*"
+title = { es = "Tareas de Mapas", en = "Maps tasks" }
+what = { es = "Actualizan los mapas descargados para usar sin conexión y avisan de ello.", en = "Update maps downloaded for offline use and notify about it." }
+impact = { es = "Casi no hacen nada si no tienes mapas descargados.", en = "Do almost nothing if you have no downloaded maps." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar las tareas.", en = "Re-enable the tasks." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-google-update"
+match.path = "\\GoogleUpdateTask*"
+title = { es = "Google Update", en = "Google Update" }
+what = { es = "Comprueba si hay actualizaciones de Chrome y otros productos de Google.", en = "Checks for updates to Chrome and other Google products." }
+impact = { es = "Se ejecuta poco tiempo varias veces al día. Desactivarla deja Chrome sin parches de seguridad.", en = "Runs briefly several times a day. Disabling it leaves Chrome without security patches." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar la tarea.", en = "Re-enable the task." }
+sources = ["https://support.google.com/chrome/a/answer/6350036"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-edge-update"
+match.path = "\\MicrosoftEdgeUpdateTask*"
+title = { es = "Actualización de Microsoft Edge", en = "Microsoft Edge Update" }
+what = { es = "Comprueba si hay actualizaciones de Edge y de WebView2.", en = "Checks for Edge and WebView2 updates." }
+impact = { es = "Se ejecuta poco tiempo varias veces al día. Desactivarla deja Edge y WebView2 sin parches de seguridad.", en = "Runs briefly several times a day. Disabling it leaves Edge and WebView2 without security patches." }
+risk = "medium"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar la tarea.", en = "Re-enable the task." }
+sources = ["https://learn.microsoft.com/deployedge/microsoft-edge-update-policies"]
+reviewed = "2026-12-06"
+
+[[task]]
+id = "task-onedrive-update"
+match.path = "\\OneDrive Standalone Update Task*"
+title = { es = "Actualización de OneDrive", en = "OneDrive update" }
+what = { es = "Mantiene OneDrive actualizado.", en = "Keeps OneDrive up to date." }
+impact = { es = "Se ejecuta poco tiempo una vez al día.", en = "Runs briefly once a day." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Volver a habilitar la tarea.", en = "Re-enable the task." }
+sources = ["https://learn.microsoft.com/sharepoint/plan-onedrive-sync-app-update"]
+reviewed = "2026-12-06"

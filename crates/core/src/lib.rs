@@ -11,6 +11,8 @@ pub mod diagnose;
 pub mod disk;
 mod error;
 pub mod group;
+pub mod inventory;
+pub mod kb;
 pub mod known;
 mod mode;
 pub mod perf;

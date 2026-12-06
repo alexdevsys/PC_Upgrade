@@ -14,5 +14,8 @@ name = "pcu_sys_fake"
 [dependencies]
 pcu-core.workspace = true
 
+[dev-dependencies]
+pcu-knowledge.workspace = true
+
 [lints]
 workspace = true
