@@ -77,6 +77,9 @@ impl StateReader for WindowsActionState {
                 }
             }
             Action::SetPowerScheme { .. } => active_power_scheme().map(State::PowerScheme),
+            Action::CleanFolder { id, admin, .. } => {
+                crate::cleanup::tally(id, *admin).map(|t| State::Files { files: t.files, bytes: t.bytes })
+            }
         }
     }
 }

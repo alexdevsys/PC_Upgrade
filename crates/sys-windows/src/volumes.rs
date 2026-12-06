@@ -38,6 +38,15 @@ impl VolumeSource for WindowsVolumes {
         }
         Ok(out)
     }
+
+    fn game_libraries(&self, volumes: &[Volume]) -> Vec<String> {
+        volumes
+            .iter()
+            .filter(|v| pcu_core::disk::holds_local_data(v))
+            .flat_map(|v| pcu_core::disk::GAME_LIBRARY_CANDIDATES.iter().map(move |c| format!("{}{c}", v.root)))
+            .filter(|p| std::path::Path::new(p).is_dir())
+            .collect()
+    }
 }
 
 fn wide_z(units: &[u16]) -> Vec<u16> {

@@ -143,6 +143,16 @@ pub enum Action {
     SetPowerScheme {
         scheme: String,
     },
+    /// Removes the selected content of a `cleanup.toml` entry (PLAN phase 7).
+    /// Only the id crosses to the backend: the location comes from the
+    /// built-in knowledge base, so no free path is ever accepted. `admin`
+    /// must equal the entry's `needs_admin` (the backend checks it).
+    CleanFolder {
+        id: String,
+        admin: bool,
+        /// Delete instead of sending to the Recycle Bin (entry must allow it).
+        permanent: bool,
+    },
 }
 
 /// State of an action's subject: what is read before applying (the prior
@@ -155,6 +165,12 @@ pub enum State {
     /// `None` = the value does not exist (reverting deletes it again).
     Dword(Option<u32>),
     PowerScheme(String),
+    /// What a cleanup entry currently selects. The target is zero: a step that
+    /// finds nothing to clean is "no change".
+    Files {
+        files: u64,
+        bytes: u64,
+    },
 }
 
 /// Whether an applied action can be undone by the app (SAFETY §3.1).
@@ -173,6 +189,7 @@ impl Action {
             Self::SetTaskEnabled { enabled, .. } | Self::SetStartupEnabled { enabled, .. } => State::Enabled(*enabled),
             Self::SetRegistryDword { value, .. } => State::Dword(Some(*value)),
             Self::SetPowerScheme { scheme } => State::PowerScheme(scheme.clone()),
+            Self::CleanFolder { .. } => State::Files { files: 0, bytes: 0 },
         }
     }
 
@@ -184,6 +201,8 @@ impl Action {
             (Self::SetTaskEnabled { .. } | Self::SetStartupEnabled { .. }, State::Enabled(_)) => true,
             (Self::SetRegistryDword { key, .. }, State::Dword(v)) => v.is_none_or(|v| key.allows(v)),
             (Self::SetPowerScheme { .. }, State::PowerScheme(g)) => is_guid(g),
+            // Files cannot be "written back": only the target (clean) is accepted.
+            (Self::CleanFolder { .. }, State::Files { files: 0, bytes: 0 }) => true,
             _ => false,
         }
     }
@@ -194,13 +213,24 @@ impl Action {
         match self {
             Self::SetServiceStart { to: ServiceStart::Disabled, .. } => Risk::Medium,
             Self::SetTaskEnabled { path, enabled: false } if is_microsoft_task(path) => Risk::Medium,
+            Self::CleanFolder { permanent: true, .. } => Risk::Medium,
             _ => Risk::Low,
         }
     }
 
-    /// Every action today writes back exactly what it read.
+    /// Settings write back exactly what they read. A cleanup cannot be undone
+    /// by the app: recycled files are restored from the Recycle Bin by the user.
     pub fn reversibility(&self) -> Reversibility {
-        Reversibility::Full
+        match self {
+            Self::CleanFolder { permanent: false, .. } => Reversibility::Partial,
+            Self::CleanFolder { permanent: true, .. } => Reversibility::None,
+            _ => Reversibility::Full,
+        }
+    }
+
+    /// The app can restore the prior state itself.
+    pub fn revertible(&self) -> bool {
+        self.reversibility() == Reversibility::Full
     }
 
     /// Needs the elevated broker (ADR-005). Tasks are always routed there:
@@ -211,6 +241,7 @@ impl Action {
             Self::SetStartupEnabled { location, .. } => location.machine_wide(),
             Self::SetRegistryDword { key, .. } => key.hive() == Hive::LocalMachine,
             Self::SetPowerScheme { .. } => false,
+            Self::CleanFolder { admin, .. } => *admin,
         }
     }
 
@@ -222,6 +253,7 @@ impl Action {
             Self::SetStartupEnabled { location, name, .. } => format!("run:{location:?}:{}", name.to_ascii_lowercase()),
             Self::SetRegistryDword { key, .. } => format!("reg:{key:?}"),
             Self::SetPowerScheme { .. } => "power".to_owned(),
+            Self::CleanFolder { id, .. } => format!("clean:{id}"),
         }
     }
 
@@ -259,6 +291,12 @@ impl Action {
             Self::SetPowerScheme { scheme } => {
                 if !is_guid(scheme) {
                     return Err(SysError::Invalid("power scheme GUID"));
+                }
+            }
+            Self::CleanFolder { id, .. } => {
+                let kebab = id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+                if id.is_empty() || id.len() > 64 || !kebab {
+                    return Err(SysError::Invalid("cleanup id"));
                 }
             }
         }
@@ -374,6 +412,31 @@ mod tests {
         for s in ServiceStart::ALL {
             assert_eq!(ServiceStart::from_kind(s.kind()), Some(s));
         }
+    }
+
+    #[test]
+    fn cleanup_actions_are_not_revertible_and_only_accept_clean() {
+        let clean = Action::CleanFolder { id: "user-temp".into(), admin: false, permanent: false };
+        assert!(clean.validate().is_ok());
+        assert!(!clean.revertible());
+        assert_eq!(clean.reversibility(), Reversibility::Partial);
+        assert!(clean.accepts(&clean.target()));
+        assert!(!clean.accepts(&State::Files { files: 3, bytes: 10 }));
+        assert!(!clean.needs_elevation());
+        let perm = Action::CleanFolder { id: "windows-temp".into(), admin: true, permanent: true };
+        assert_eq!(perm.reversibility(), Reversibility::None);
+        assert_eq!(perm.risk(), Risk::Medium);
+        assert!(perm.needs_elevation());
+        for bad in ["", "User-Temp", r"..\x", "a b"] {
+            let a = Action::CleanFolder { id: bad.into(), admin: false, permanent: false };
+            assert!(a.validate().is_err(), "{bad}");
+        }
+        let json = serde_json::to_string(&perm).unwrap();
+        assert_eq!(serde_json::from_str::<Action>(&json).unwrap(), perm);
+        let s = serde_json::to_string(&State::Files { files: 1, bytes: 2 }).unwrap();
+        assert_eq!(serde_json::from_str::<State>(&s).unwrap(), State::Files { files: 1, bytes: 2 });
+        // Free paths never deserialize.
+        assert!(serde_json::from_str::<Action>(r#"{"kind":"clean_folder","path":"C:\\Windows"}"#).is_err());
     }
 
     #[test]

@@ -7,10 +7,15 @@
 
 #![forbid(unsafe_code)]
 
+pub mod plan;
+
+use pcu_core::action::KnownKey;
+use pcu_core::cleanup::{CleanupSpec, KnownFolder};
+use pcu_core::disk::CleanupKind;
 use pcu_core::inventory::StartKind;
 use pcu_core::kb::{
-    Advice, ByProfile, Condition, DefaultStart, Entry, ProcessCategory, ProcessEntry, Risk, ServiceEntry, StartupEntry,
-    TaskEntry, Text,
+    Advice, ByProfile, CleanupEntry, Condition, DefaultStart, Entry, ProcessCategory, ProcessEntry, Risk, ServiceEntry,
+    StartupEntry, TaskEntry, Text, TweakAction, TweakEntry,
 };
 use pcu_core::known::{KnownKind, KnownProcess};
 
@@ -48,6 +53,16 @@ pub fn task(path: &str) -> Option<&'static TaskEntry> {
     TASKS.iter().filter(|e| e.matches(&lower)).max_by_key(|e| (!e.prefix, e.path.len()))
 }
 
+/// Tweak by id.
+pub fn tweak(id: &str) -> Option<&'static TweakEntry> {
+    TWEAKS.binary_search_by(|e| e.entry.id.cmp(id)).ok().map(|i| &TWEAKS[i])
+}
+
+/// Cleanup entry by id: the only locations the cleanup engine may touch.
+pub fn cleanup(id: &str) -> Option<&'static CleanupEntry> {
+    CLEANUP.binary_search_by(|e| e.entry.id.cmp(id)).ok().map(|i| &CLEANUP[i])
+}
+
 /// Startup entry by target image and value/file name (any case). Entries that
 /// match on both fields win over single-field ones.
 pub fn startup(image: Option<&str>, name: &str) -> Option<&'static StartupEntry> {
@@ -70,6 +85,8 @@ mod tests {
             .chain(PROCESSES.iter().map(|e| &e.entry))
             .chain(TASKS.iter().map(|e| &e.entry))
             .chain(STARTUP.iter().map(|e| &e.entry))
+            .chain(TWEAKS.iter().map(|e| &e.entry))
+            .chain(CLEANUP.iter().map(|e| &e.entry))
     }
 
     #[test]
@@ -84,7 +101,9 @@ mod tests {
             assert!(!e.sources.is_empty(), "{}", e.id);
             // "Ante la duda, keep" (KNOWLEDGE_BASE §5): the conservative profile never turns
             // anything off, and high-risk entries are kept in every profile.
-            assert!(matches!(e.recommend.conservative, Advice::Keep | Advice::Review), "{}", e.id);
+            // Cleanup proposals go to the Recycle Bin and turn nothing off.
+            let ok = matches!(e.recommend.conservative, Advice::Keep | Advice::Review | Advice::Propose);
+            assert!(ok, "{}", e.id);
             if e.risk == Risk::High {
                 assert_eq!(e.recommend, ByProfile::all(Advice::Keep), "{} is high risk", e.id);
             }
@@ -106,6 +125,42 @@ mod tests {
         assert!(known_process("chrome.exe", Some("Someone Else")).is_none());
         assert!(known_process("chrome.exe", None).is_none());
         assert_eq!(known_process("RTSS.exe", None).map(|k| k.kind), Some(KnownKind::Overlay));
+    }
+
+    #[test]
+    fn tweaks_are_valid_actions_from_the_closed_list() {
+        assert!(TWEAKS.windows(2).all(|w| w[0].entry.id < w[1].entry.id));
+        for t in TWEAKS {
+            assert!(!t.actions.is_empty());
+            for a in t.actions {
+                let action = a.action();
+                assert!(action.validate().is_ok(), "{}: {action:?}", t.entry.id);
+                assert!(action.revertible(), "{}", t.entry.id);
+            }
+        }
+        assert!(tweak("game-dvr-off").is_some());
+    }
+
+    #[test]
+    fn cleanup_locations_pass_the_fixed_rules() {
+        assert!(CLEANUP.windows(2).all(|w| w[0].entry.id < w[1].entry.id));
+        for c in CLEANUP {
+            let s = &c.spec;
+            assert_eq!(pcu_core::cleanup::check_location(s.folder, s.subpath), Ok(()), "{}", c.entry.id);
+            assert!(c.action(false).validate().is_ok(), "{}", c.entry.id);
+            // Admin locations are exactly the system folders.
+            let system = matches!(s.folder, KnownFolder::Windows | KnownFolder::ProgramData);
+            assert_eq!(s.needs_admin, system, "{}", c.entry.id);
+            // Caches of running programs are never touched while they run.
+            if s.kind == Some(CleanupKind::BrowserCache) {
+                assert!(!s.owner_processes.is_empty(), "{}", c.entry.id);
+            }
+            // Only rebuildable data may be deleted for good, except system folders (ADR-022).
+            assert!(!s.permanent_allowed || s.regenerates || s.needs_admin, "{}", c.entry.id);
+            assert_eq!(c.action(false), c.action(s.needs_admin), "{}", c.entry.id);
+        }
+        assert!(cleanup("user-temp").is_some_and(|c| !c.spec.needs_admin));
+        assert!(cleanup("nope").is_none());
     }
 
     #[test]

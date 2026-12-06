@@ -41,6 +41,10 @@ const BLACKLIST: &[&str] = &[
     // Shell: recycle bin, file operations, launching elevated processes
     "SHEmptyRecycleBinW",
     "SHFileOperationW",
+    // Cleanup engine (phase 7): shell items for `IFileOperation`. (`IFileOperation` is COM
+    // and invisible here, and `SetFileInformationByHandle`, used to delete by handle, cannot
+    // be listed: `std` imports it; see ADR-016 and ADR-022.)
+    "SHCreateItemFromParsingName",
     "ShellExecuteExW",
     "ShellExecuteW",
     // System restore, privileges, power plans, shutdown

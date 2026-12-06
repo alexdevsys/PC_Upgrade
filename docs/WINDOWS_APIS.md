@@ -112,7 +112,8 @@ Descartado: `CreateToolhelp32Snapshot` + `GetProcessMemoryInfo` por proceso (N+1
 | Borrado permanente | `IFileOperation` sin `FOFX_RECYCLEONDELETE` | **[apply]**, opción explícita (SAFETY §4). |
 | Tamaño de la Papelera | `SHQueryRecycleBinW` | Sin admin. |
 | Vaciar Papelera | `SHEmptyRecycleBinW` | **[apply]**, irreversible: confirmación adicional. |
-| Limpieza de componentes de Windows | DISM API (`DismInitialize`…) o `cleanmgr` no interactivo [verificar] | **[admin] [apply]**. Decisión en fase 7. |
+| Limpieza de componentes de Windows | DISM API (`DismInitialize`…) o `cleanmgr` no interactivo [verificar] | **[admin] [apply]**. Aplazada (fase 7): no está en el motor de limpieza. |
+| Borrar en carpetas del sistema (broker) | `CreateFileW` con `FILE_FLAG_OPEN_REPARSE_POINT` + `GetFinalPathNameByHandleW` + `SetFileInformationByHandle(FileDispositionInfo)` | **[admin] [apply]**. Por handle, comprobando la ruta final (ADR-022). |
 
 ## 14. Puntos de restauración
 | Operación | API | Notas |

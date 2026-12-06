@@ -2051,6 +2051,7 @@ name = "pcu-sys-windows"
 version = "0.0.1"
 dependencies = [
  "pcu-core",
+ "pcu-knowledge",
  "windows 0.101.0",
 ]
 

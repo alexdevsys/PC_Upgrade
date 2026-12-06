@@ -25,7 +25,30 @@ pub struct FakeState {
     /// Set by the first change that needs elevation (a simulated UAC prompt).
     pub elevated: bool,
     pub restore_points: u32,
+    /// Cleanup id → (files, bytes) it would remove.
+    pub cleanup: HashMap<String, (u64, u64)>,
+    /// Lower-case images of simulated running processes (cleanup owners).
+    pub running: Vec<String>,
 }
+
+/// Simulated sizes of the cleanup entries (ids from `cleanup.toml`).
+const CLEANUP_SIZES: &[(&str, u64, u64)] = &[
+    ("user-temp", 1_843, 2_310 * MB),
+    ("windows-temp", 412, 690 * MB),
+    ("user-crash-dumps", 3, 410 * MB),
+    ("wer-report-archive", 57, 95 * MB),
+    ("wer-report-queue", 4, 12 * MB),
+    ("chrome-cache", 9_120, 1_240 * MB),
+    ("chrome-code-cache", 2_301, 310 * MB),
+    ("edge-cache", 3_412, 520 * MB),
+    ("discord-cache", 6_022, 830 * MB),
+    ("directx-shader-cache", 820, 1_900 * MB),
+    ("nvidia-dx-cache", 310, 2_700 * MB),
+];
+
+const MB: u64 = 1024 * 1024;
+/// Files the simulated cleanup of the user temp folder cannot remove (in use).
+pub const TEMP_IN_USE: (u64, u64) = (2, 3 * MB);
 
 impl FakeState {
     pub fn new(inventory: FakeInventory) -> Self {
@@ -36,7 +59,16 @@ impl FakeState {
             (KnownKey::PublishUserActivities, None),
             (KnownKey::AllowTelemetry, None),
         ]);
-        Self { inventory, registry, power_scheme: BALANCED.to_owned(), elevated: false, restore_points: 0 }
+        let cleanup = CLEANUP_SIZES.iter().map(|&(id, f, b)| (id.to_owned(), (f, b))).collect();
+        Self {
+            inventory,
+            registry,
+            power_scheme: BALANCED.to_owned(),
+            elevated: false,
+            restore_points: 0,
+            cleanup,
+            running: Vec::new(),
+        }
     }
 
     pub fn read(&self, action: &Action) -> Result<State, SysError> {
@@ -57,6 +89,13 @@ impl FakeState {
             }
             Action::SetRegistryDword { key, .. } => Ok(State::Dword(self.registry.get(key).copied().flatten())),
             Action::SetPowerScheme { .. } => Ok(State::PowerScheme(self.power_scheme.clone())),
+            Action::CleanFolder { id, .. } => {
+                if owner_running(id, &self.running) {
+                    return Err(SysError::InUse);
+                }
+                let (files, bytes) = self.cleanup.get(id).copied().ok_or(SysError::NotFound)?;
+                Ok(State::Files { files, bytes })
+            }
         }
     }
 
@@ -85,6 +124,13 @@ impl FakeState {
             (Action::SetRegistryDword { key, .. }, State::Dword(v)) => {
                 self.registry.insert(*key, *v);
             }
+            (Action::CleanFolder { id, .. }, State::Files { .. }) => {
+                if owner_running(id, &self.running) {
+                    return Err(SysError::InUse);
+                }
+                let left = if id == "user-temp" { TEMP_IN_USE } else { (0, 0) };
+                *self.cleanup.get_mut(id).ok_or(SysError::NotFound)? = left;
+            }
             (Action::SetPowerScheme { .. }, State::PowerScheme(g)) => {
                 if ![BALANCED, HIGH_PERFORMANCE, POWER_SAVER].contains(&g.as_str()) {
                     return Err(SysError::NotFound);
@@ -96,6 +142,11 @@ impl FakeState {
         Ok(())
     }
 
+    /// Simulated running process that owns a cleanup location.
+    pub fn set_running(&mut self, images: &[&str]) {
+        self.running = images.iter().map(|s| s.to_lowercase()).collect();
+    }
+
     pub fn restore_point(&mut self) -> RestorePoint {
         self.elevated = true;
         self.restore_points += 1;
@@ -103,9 +154,21 @@ impl FakeState {
     }
 }
 
+/// Owners of the simulated cleanup locations (mirrors `cleanup.toml`).
+fn owner_running(id: &str, running: &[String]) -> bool {
+    let owner = match id {
+        "chrome-cache" | "chrome-code-cache" => "chrome.exe",
+        "edge-cache" => "msedge.exe",
+        "firefox-cache" => "firefox.exe",
+        "discord-cache" => "discord.exe",
+        _ => return false,
+    };
+    running.iter().any(|r| r == owner)
+}
+
 #[cfg(test)]
 mod tests {
-    use pcu_core::batch::{Applier, BatchRequest, Preview, RevertItem, StateReader, revert, run_batch};
+    use pcu_core::batch::{Applier, BatchRequest, Preview, RevertItem, StateReader, StepOutcome, revert, run_batch};
     use pcu_core::inventory::{InventorySource, StartupLocation};
     use pcu_core::journal::Journal;
 
@@ -150,6 +213,31 @@ mod tests {
                 FakeState::new(Scenario::gaming_desktop().inventory).read(a).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn simulated_cleanup_reports_what_is_left_and_respects_running_owners() {
+        let fake = FakeSystem::new(Scenario::gaming_desktop());
+        let temp = Action::CleanFolder { id: "user-temp".into(), admin: false, permanent: false };
+        let chrome = Action::CleanFolder { id: "chrome-cache".into(), admin: false, permanent: false };
+        assert_eq!(fake.read_state(&chrome), Err(SysError::InUse), "chrome runs in this scenario");
+        let journal = Journal::in_memory();
+        let req = BatchRequest { description: "clean".into(), actions: vec![temp.clone()], restore_point: false };
+        let out = run_batch(&fake, &journal, &req, |_| {}).unwrap();
+        let left = State::Files { files: TEMP_IN_USE.0, bytes: TEMP_IN_USE.1 };
+        assert!(matches!(&out.steps[0], StepOutcome::Applied { after: Some(a), .. } if *a == left), "{out:?}");
+        let ghost = Action::CleanFolder { id: "no-such-entry".into(), admin: false, permanent: false };
+        assert_eq!(fake.read_state(&ghost), Err(SysError::NotFound));
+        fake.state().set_running(&[]);
+        assert!(fake.read_state(&chrome).is_ok());
+    }
+
+    #[test]
+    fn game_libraries_are_found_on_the_simulated_volumes() {
+        use pcu_core::disk::VolumeSource;
+        let fake = FakeSystem::new(Scenario::gaming_desktop());
+        let libs = fake.game_libraries(&fake.volumes().unwrap());
+        assert!(libs.iter().any(|l| l.ends_with(r"SteamLibrary\steamapps\common")), "{libs:?}");
     }
 
     #[test]

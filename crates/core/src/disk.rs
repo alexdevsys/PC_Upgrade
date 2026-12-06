@@ -46,6 +46,33 @@ pub struct Volume {
 /// Drive letters, space and medium. Read-only, no admin needed.
 pub trait VolumeSource: Send + Sync {
     fn volumes(&self) -> Result<Vec<Volume>, SysError>;
+
+    /// Existing game library folders (from [`GAME_LIBRARY_CANDIDATES`]) on the
+    /// given volumes, as absolute paths. Only checks that they exist: cheap.
+    fn game_libraries(&self, volumes: &[Volume]) -> Vec<String> {
+        let _ = volumes;
+        Vec::new()
+    }
+}
+
+/// Usual game library folders, relative to a volume root (PLAN phase 7).
+/// A quick existence check, not a scan: sizes come from the disk view.
+pub const GAME_LIBRARY_CANDIDATES: &[&str] = &[
+    r"Program Files (x86)\Steam\steamapps\common",
+    r"Program Files\Steam\steamapps\common",
+    r"SteamLibrary\steamapps\common",
+    r"Steam\steamapps\common",
+    r"Program Files\Epic Games",
+    r"Epic Games",
+    r"XboxGames",
+    r"Program Files\EA Games",
+    r"Riot Games",
+    r"GOG Games",
+];
+
+/// Volumes worth looking for game libraries on (local, fixed media).
+pub fn holds_local_data(v: &Volume) -> bool {
+    !matches!(v.media, MediaKind::Removable | MediaKind::Network)
 }
 
 /// One child of a listed directory.

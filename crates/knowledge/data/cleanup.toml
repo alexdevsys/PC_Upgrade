@@ -1,0 +1,252 @@
+# Cleanable locations (KNOWLEDGE_BASE §3.5, PLAN phase 7). The engine only removes the
+# *content* that matches (never the folder itself), skips reparse points and files newer
+# than `min_age_hours`, and refuses any location outside the allow-list in
+# `pcu_core::cleanup::check_location`. Files go to the Recycle Bin unless the user picks
+# permanent deletion on an entry marked `permanent-allowed`. `recommend` is `propose` or
+# `skip`; skipped entries are still offered as optional in the Optimise section.
+
+[[cleanup]]
+id = "user-temp"
+kind = "user-temp"
+location = { folder = "LocalAppData", subpath = "Temp" }
+min_age_hours = 24
+needs_admin = false
+regenerates = false
+delete_mode = "recycle"
+title = { es = "Archivos temporales del usuario", en = "User temporary files" }
+what = { es = "Archivos que los programas dejan en tu carpeta temporal y casi nunca borran.", en = "Files programs leave in your temp folder and rarely delete." }
+impact = { es = "Libera espacio. Solo se proponen archivos sin cambios en las últimas 24 horas; los que estén en uso se saltan.", en = "Frees space. Only files unchanged for 24 hours are proposed; files in use are skipped." }
+risk = "low"
+recommend = { conservative = "propose", balanced = "propose", gaming = "propose" }
+revert = { es = "Restaurar desde la Papelera.", en = "Restore from the Recycle Bin." }
+sources = ["https://support.microsoft.com/windows/free-up-drive-space-in-windows-85529ccb-c365-490d-b548-831022bc9b32"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "windows-temp"
+kind = "windows-temp"
+location = { folder = "Windows", subpath = "Temp" }
+min_age_hours = 24
+needs_admin = true
+regenerates = false
+delete_mode = "permanent"
+title = { es = "Archivos temporales de Windows", en = "Windows temporary files" }
+what = { es = "Archivos temporales de instaladores y servicios del sistema.", en = "Temporary files from installers and system services." }
+impact = { es = "Libera espacio. Requiere administrador. Solo archivos sin cambios en 24 horas; los que estén en uso se saltan.", en = "Frees space. Needs administrator rights. Only files unchanged for 24 hours; files in use are skipped." }
+risk = "medium"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "No se puede deshacer: en carpetas del sistema los archivos se borran definitivamente (más seguro que pasar por la Papelera con permisos de administrador).", en = "Cannot be undone: in system folders files are deleted for good (safer than going through the Recycle Bin with administrator rights)." }
+sources = ["https://support.microsoft.com/windows/free-up-drive-space-in-windows-85529ccb-c365-490d-b548-831022bc9b32"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "user-crash-dumps"
+kind = "crash-dumps"
+location = { folder = "LocalAppData", subpath = "CrashDumps" }
+include = ["*.dmp"]
+min_age_hours = 24
+needs_admin = false
+regenerates = false
+delete_mode = "recycle"
+title = { es = "Volcados de bloqueos de programas", en = "Program crash dumps" }
+what = { es = "Copias de la memoria de programas que se cerraron por un error.", en = "Memory copies of programs that closed because of an error." }
+impact = { es = "Solo sirven para diagnosticar ese error. Pueden ocupar cientos de MB.", en = "Only useful to diagnose that error. Can take hundreds of MB." }
+risk = "low"
+recommend = { conservative = "propose", balanced = "propose", gaming = "propose" }
+revert = { es = "Restaurar desde la Papelera.", en = "Restore from the Recycle Bin." }
+sources = ["https://learn.microsoft.com/windows/win32/wer/collecting-user-mode-dumps"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "system-minidumps"
+kind = "crash-dumps"
+location = { folder = "Windows", subpath = "Minidump" }
+include = ["*.dmp"]
+min_age_hours = 24
+needs_admin = true
+regenerates = false
+delete_mode = "permanent"
+title = { es = "Minivolcados de pantallazos azules", en = "Blue screen minidumps" }
+what = { es = "Informes que Windows guarda tras un error grave (pantalla azul).", en = "Reports Windows saves after a fatal error (blue screen)." }
+impact = { es = "Ocupan poco; útiles si estás investigando pantallazos azules. Requiere administrador.", en = "Small; useful if you are investigating blue screens. Needs administrator rights." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "No se puede deshacer: en carpetas del sistema los archivos se borran definitivamente (más seguro que pasar por la Papelera con permisos de administrador).", en = "Cannot be undone: in system folders files are deleted for good (safer than going through the Recycle Bin with administrator rights)." }
+note = { es = "Si tienes pantallazos azules frecuentes, no los borres hasta averiguar la causa.", en = "If you get frequent blue screens, keep them until the cause is found." }
+sources = ["https://learn.microsoft.com/troubleshoot/windows-client/performance/read-small-memory-dump-file"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "wer-report-archive"
+kind = "error-reports"
+location = { folder = "ProgramData", subpath = "Microsoft\\Windows\\WER\\ReportArchive" }
+min_age_hours = 24
+needs_admin = true
+regenerates = false
+delete_mode = "permanent"
+title = { es = "Informes de errores ya enviados", en = "Error reports already sent" }
+what = { es = "Copias de informes de Informe de errores de Windows que ya se procesaron.", en = "Copies of Windows Error Reporting reports already processed." }
+impact = { es = "Libera espacio. No afecta a ninguna función. Requiere administrador.", en = "Frees space. Affects no feature. Needs administrator rights." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "No se puede deshacer: en carpetas del sistema los archivos se borran definitivamente (más seguro que pasar por la Papelera con permisos de administrador).", en = "Cannot be undone: in system folders files are deleted for good (safer than going through the Recycle Bin with administrator rights)." }
+sources = ["https://learn.microsoft.com/windows/win32/wer/windows-error-reporting"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "wer-report-queue"
+kind = "error-reports"
+location = { folder = "ProgramData", subpath = "Microsoft\\Windows\\WER\\ReportQueue" }
+min_age_hours = 24
+needs_admin = true
+regenerates = false
+delete_mode = "permanent"
+title = { es = "Informes de errores en cola", en = "Queued error reports" }
+what = { es = "Informes de Informe de errores de Windows pendientes de enviar.", en = "Windows Error Reporting reports waiting to be sent." }
+impact = { es = "Libera espacio; esos informes ya no se enviarán. Requiere administrador.", en = "Frees space; those reports will not be sent. Needs administrator rights." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "No se puede deshacer: en carpetas del sistema los archivos se borran definitivamente (más seguro que pasar por la Papelera con permisos de administrador).", en = "Cannot be undone: in system folders files are deleted for good (safer than going through the Recycle Bin with administrator rights)." }
+sources = ["https://learn.microsoft.com/windows/win32/wer/windows-error-reporting"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "chrome-cache"
+kind = "browser-cache"
+location = { folder = "LocalAppData", subpath = "Google\\Chrome\\User Data\\*\\Cache" }
+owner_processes = ["chrome.exe"]
+min_age_hours = 0
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de Google Chrome", en = "Google Chrome cache" }
+what = { es = "Copias de páginas e imágenes que Chrome guarda para cargar más rápido.", en = "Copies of pages and images Chrome keeps to load faster." }
+impact = { es = "Libera espacio; las webs tardarán algo más la primera vez. No borra contraseñas, historial ni sesiones. Chrome debe estar cerrado.", en = "Frees space; sites load a bit slower the first time. Does not remove passwords, history or sessions. Chrome must be closed." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "Chrome la vuelve a crear sola; también se puede restaurar desde la Papelera.", en = "Chrome rebuilds it by itself; it can also be restored from the Recycle Bin." }
+sources = ["https://support.google.com/chrome/answer/2392709"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "chrome-code-cache"
+kind = "browser-cache"
+location = { folder = "LocalAppData", subpath = "Google\\Chrome\\User Data\\*\\Code Cache" }
+owner_processes = ["chrome.exe"]
+min_age_hours = 0
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de código de Google Chrome", en = "Google Chrome code cache" }
+what = { es = "Código de las webs ya compilado por Chrome.", en = "Web site code Chrome has already compiled." }
+impact = { es = "Libera espacio; las webs tardarán algo más la primera vez. Chrome debe estar cerrado.", en = "Frees space; sites load a bit slower the first time. Chrome must be closed." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "Chrome la vuelve a crear sola.", en = "Chrome rebuilds it by itself." }
+sources = ["https://support.google.com/chrome/answer/2392709"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "edge-cache"
+kind = "browser-cache"
+location = { folder = "LocalAppData", subpath = "Microsoft\\Edge\\User Data\\*\\Cache" }
+owner_processes = ["msedge.exe"]
+min_age_hours = 0
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de Microsoft Edge", en = "Microsoft Edge cache" }
+what = { es = "Copias de páginas e imágenes que Edge guarda para cargar más rápido.", en = "Copies of pages and images Edge keeps to load faster." }
+impact = { es = "Libera espacio; las webs tardarán algo más la primera vez. Edge debe estar cerrado (también el «arranque rápido» en segundo plano).", en = "Frees space; sites load a bit slower the first time. Edge must be closed (including its background startup boost)." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "Edge la vuelve a crear solo.", en = "Edge rebuilds it by itself." }
+sources = ["https://support.microsoft.com/microsoft-edge/view-and-delete-browser-history-in-microsoft-edge-00cf7943-a9e1-975a-a33d-ac10ce454ca4"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "firefox-cache"
+kind = "browser-cache"
+location = { folder = "LocalAppData", subpath = "Mozilla\\Firefox\\Profiles\\*\\cache2" }
+owner_processes = ["firefox.exe"]
+min_age_hours = 0
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de Firefox", en = "Firefox cache" }
+what = { es = "Copias de páginas e imágenes que Firefox guarda para cargar más rápido.", en = "Copies of pages and images Firefox keeps to load faster." }
+impact = { es = "Libera espacio; las webs tardarán algo más la primera vez. Firefox debe estar cerrado.", en = "Frees space; sites load a bit slower the first time. Firefox must be closed." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "Firefox la vuelve a crear solo.", en = "Firefox rebuilds it by itself." }
+sources = ["https://support.mozilla.org/kb/how-clear-firefox-cache"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "discord-cache"
+kind = "app-cache"
+location = { folder = "RoamingAppData", subpath = "discord\\Cache" }
+owner_processes = ["discord.exe"]
+min_age_hours = 0
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de Discord", en = "Discord cache" }
+what = { es = "Imágenes, avatares y adjuntos que Discord guarda para no descargarlos otra vez.", en = "Images, avatars and attachments Discord keeps so it does not download them again." }
+impact = { es = "Libera espacio, a menudo varios cientos de MB. Discord debe estar cerrado.", en = "Frees space, often several hundred MB. Discord must be closed." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "propose", gaming = "propose" }
+revert = { es = "Discord la vuelve a crear solo.", en = "Discord rebuilds it by itself." }
+sources = ["https://support.discord.com/hc/articles/115004307527"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "directx-shader-cache"
+kind = "shader-cache"
+location = { folder = "LocalAppData", subpath = "D3DSCache" }
+min_age_hours = 24
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de sombreadores de DirectX", en = "DirectX shader cache" }
+what = { es = "Sombreadores ya compilados por Windows para juegos y aplicaciones.", en = "Shaders Windows has already compiled for games and apps." }
+impact = { es = "Borrarla hace que los juegos vuelvan a compilarlos: más carga y tirones la primera vez. Útil solo si ocupa mucho o si un juego muestra fallos gráficos tras actualizar el controlador.", en = "Removing it makes games compile them again: longer loads and stutter the first time. Only useful if it is very large or a game shows glitches after a driver update." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "skip", gaming = "skip" }
+revert = { es = "Se vuelve a crear sola al jugar.", en = "It rebuilds itself as you play." }
+sources = ["https://support.microsoft.com/windows/free-up-drive-space-in-windows-85529ccb-c365-490d-b548-831022bc9b32"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "nvidia-dx-cache"
+kind = "shader-cache"
+location = { folder = "LocalAppData", subpath = "NVIDIA\\DXCache" }
+min_age_hours = 24
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de sombreadores de NVIDIA", en = "NVIDIA shader cache" }
+what = { es = "Sombreadores compilados por el controlador de NVIDIA.", en = "Shaders compiled by the NVIDIA driver." }
+impact = { es = "Borrarla hace que los juegos vuelvan a compilarlos: más carga y tirones la primera vez. Útil solo si ocupa mucho o tras problemas con un controlador nuevo.", en = "Removing it makes games compile them again: longer loads and stutter the first time. Only useful if it is very large or after problems with a new driver." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "skip", gaming = "skip" }
+revert = { es = "Se vuelve a crear sola al jugar.", en = "It rebuilds itself as you play." }
+sources = ["https://nvidia.custhelp.com/app/answers/detail/a_id/5735"]
+reviewed = "2026-12-06"
+
+[[cleanup]]
+id = "amd-dx-cache"
+kind = "shader-cache"
+location = { folder = "LocalAppData", subpath = "AMD\\DxCache" }
+min_age_hours = 24
+needs_admin = false
+regenerates = true
+delete_mode = "permanent-allowed"
+title = { es = "Caché de sombreadores de AMD", en = "AMD shader cache" }
+what = { es = "Sombreadores compilados por el controlador de AMD.", en = "Shaders compiled by the AMD driver." }
+impact = { es = "Borrarla hace que los juegos vuelvan a compilarlos: más carga y tirones la primera vez. Útil solo si ocupa mucho o tras problemas con un controlador nuevo.", en = "Removing it makes games compile them again: longer loads and stutter the first time. Only useful if it is very large or after problems with a new driver." }
+risk = "low"
+recommend = { conservative = "skip", balanced = "skip", gaming = "skip" }
+revert = { es = "Se vuelve a crear sola al jugar.", en = "It rebuilds itself as you play." }
+sources = ["https://www.amd.com/en/resources/support-articles/faqs/DH3-021.html"]
+reviewed = "2026-12-06"

@@ -297,7 +297,7 @@ pub(crate) fn entry_enabled(location: StartupLocation, name: &str) -> Result<boo
     Ok(startup_approved_state(data.as_deref()) == pcu_core::inventory::StartupState::Enabled)
 }
 
-fn known_folder(id: &GUID) -> Option<PathBuf> {
+pub(crate) fn known_folder(id: &GUID) -> Option<PathBuf> {
     // SAFETY: valid GUID; the returned buffer is freed with CoTaskMemFree below.
     let p = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;
     // SAFETY: `p` is a valid NUL-terminated string from the shell.

@@ -84,6 +84,13 @@ pub(crate) struct ProcessReader {
 
 impl ProcessReader {
     pub(crate) fn read(&mut self) -> Result<Vec<RawProcess>, SysError> {
+        let mut out = self.read_raw()?;
+        self.attach_images(&mut out);
+        Ok(out)
+    }
+
+    /// Every process without executable identities (cheap: one system call).
+    pub(crate) fn read_raw(&mut self) -> Result<Vec<RawProcess>, SysError> {
         let len = self.query()?;
         let mut out = Vec::with_capacity(self.by_process.len().max(128));
         let base = self.buf.as_ptr().cast::<u8>();
@@ -118,7 +125,6 @@ impl ProcessReader {
             }
             offset += info.next_entry_offset as usize;
         }
-        self.attach_images(&mut out);
         Ok(out)
     }
 

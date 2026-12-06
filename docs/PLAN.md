@@ -3,8 +3,8 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 6 cerrada (pendiente de revisión del usuario: probar la sección Cambios con `--demo`: preparar cambios en Inicio/Servicios, simular, aplicar, revertir) → siguiente: **Fase 7**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 7». Para la fase 7 basta con leer además ADR-020/021, `KNOWLEDGE_BASE.md`, `LEGACY_REVIEW.md` §7 y `WINDOWS_APIS.md` §13, §16-§17.
+- **Fase actual:** 7 cerrada (pendiente de revisión del usuario: con `--demo`, sección Optimizar: cambiar de perfil, ver recomendaciones, marcar/desmarcar, «definitivo» en una caché, añadir a Cambios, simular y aplicar; la caché de Chrome debe salir «en uso») → siguiente: **Fase 8**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 8». Para la fase 8 basta con leer además ADR-005/012/021/022, `SAFETY.md` y `WORKFLOW.md` (subagente de revisión).
 - **Código:** `crates/{core,knowledge,sys-windows,sys-fake,app}` (ADR-015, ADR-020). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
 - **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
@@ -60,7 +60,7 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ Base de conocimiento `pcu-knowledge` (ADR-013): TOML validado en `build.rs` → `static`. 24 servicios, 15 procesos, 15 tareas, 10 entradas de inicio, todas con fuentes. El perfil conservador nunca desactiva nada y lo de riesgo alto es «mantener» en todos (test). Lo que no está se muestra como «Desconocido», sin recomendación.
 - ☑ `core::known` ya no tiene tabla: los detectores reciben `pcu_knowledge::known_process`, que exige el editor esperado (Chrome, Edge, Firefox, Game Bar, Steam, NVIDIA).
 - ☑ Vistas Inicio (programas + tareas programadas, filtros «solo de terceros» y «solo al arrancar») y Servicios (todos / en ejecución / automáticos / de terceros / con ficha), con búsqueda, selector de perfil (solo cambia la recomendación mostrada) y panel de detalle con la ficha. Simulado: datos de ejemplo conocidos y desconocidos.
-- ☐ `cleanup.toml`: las categorías de limpieza siguen en `core::disk` (fase 4); se migran con el motor de limpieza (fase 7).
+- ☑ `cleanup.toml`: creado en la fase 7 con el motor de limpieza (ADR-022); las reglas de clasificación del escaneo siguen en `core::disk`.
 - ☐ Condiciones `no-printer`/`no-bluetooth`/`hdd-system` aún no se detectan: se tratan como desconocidas (la recomendación queda en «mantener»).
 - Sin verificar a mano: el aspecto de las vistas (computer-use no puede abrir el exe portable) y las URL de las fuentes (escritas sin comprobarlas en la web; revisar antes de la release). Exe release: 6,48 MB (+0,52 MB).
 
@@ -74,13 +74,19 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ App: sección **Cambios** (antes «Historial»): selector de modo, cambios pendientes con «ahora → después», riesgo y escudo de admin, punto de restauración (marcado por defecto), confirmación con casilla extra si hay riesgo alto, resultado por paso, «Revertir lo aplicado» e historial con revertir por cambio o por lote. Botones «Preparar cambio» en el detalle de Inicio y Servicios (no en modo solo lectura). Insignia «Administrador» cuando hay sesión elevada. `--broker` solo existe con `apply`.
 - ☑ Barrera `apply`: añadidas `RegCreateKeyExW`, `RegCreateKeyW` y `ConnectNamedPipe` a la lista negra; sigue en verde.
 - ☐ Sin probar contra el sistema real (por diseño): escrituras, UAC, broker y punto de restauración. Se prueban en la fase 8 con permiso explícito. Puntos [verificar] en ADR-021.
-- ☐ `RecycleFiles` (Papelera, `IFileOperation`) y el resto de acciones de limpieza pasan a la fase 7, con `cleanup.toml`.
+- ☑ `RecycleFiles` → hecho en la fase 7 como `CleanFolder` (ADR-022).
 - Sin verificar a mano: el aspecto de la sección Cambios y de los botones. Exe release: 6,84 MB (+0,36 MB, `serde_json`); con `apply`: 6,98 MB.
 
-### ☐ Fase 7 — Perfiles y optimizaciones
-- ☐ Perfiles Conservador / Equilibrado / Agresivo-Gaming construidos con acciones; cada una con impacto, riesgo y reversibilidad.
-- ☐ Recomendaciones de memoria (sin «limpiadores de RAM»), almacenamiento y ubicación de bibliotecas/juegos.
-- ☐ Integrar lo aprovechable de `LEGACY_REVIEW.md`.
+### ☑ Fase 7 — Perfiles, optimizaciones y motor de limpieza
+- ☑ Perfiles Conservador / Equilibrado / Gaming construidos con acciones (`pcu_knowledge::plan`, puro y probado): inicio, servicios y tareas solo si el perfil recomienda un cambio y el elemento no está ya así; nunca instancias por usuario de servicios ni nada desconocido. Ajustes (`tweaks.toml`: Game Bar, plan de alto rendimiento solo en sobremesa, efectos visuales, historial de actividad, datos de diagnóstico) y limpiezas siempre listados: los recomendados marcados, el resto opcionales. Cada fila: ahora → después, riesgo, reversibilidad, escudo de admin y la ficha (qué es, impacto, cómo deshacer).
+- ☑ Recomendaciones (`core::advice`): por qué no hay «liberar RAM», no tocar el archivo de paginación, poca RAM (< 7 GiB utilizables) o justa para jugar (< 15 GiB en perfil Gaming), muchos programas de inicio (> 10), poco espacio / Windows en HDD (reutiliza la fase 4), Sensor de almacenamiento y bibliotecas de juegos en HDD (comprobación barata de carpetas conocidas por unidad, sin escanear).
+- ☑ Motor de limpieza (ADR-022): `cleanup.toml` (14 ubicaciones con fuentes), acción `CleanFolder { id, admin, permanent }` (solo viaja el id; la ubicación sale de la base embebida), reglas fijas en `core::cleanup` (lista permitida por carpeta conocida, solo contenido, sin seguir reparse points, antigüedad mínima, patrones, procesos dueños abiertos → «en uso»). Usuario: Papelera con `IFileOperation` (o definitivo si la entrada lo permite y el usuario lo marca). Sistema (broker): borrado por handle comprobando la ruta final, siempre definitivo. El paso guarda lo que quedó (archivos en uso) y nunca se ofrece «revertir».
+- ☑ Integrado de `LEGACY_REVIEW.md`: GameDVR, plan de energía (sobremesa), efectos visuales, historial de actividad y nivel de diagnóstico (como privacidad, opcionales), servicios a manual solo desde la base, limpieza de temporales/cachés con las reglas del §7; sin limpiadores de RAM, Prefetch ni desactivar el Sensor de almacenamiento (se recomienda activarlo).
+- ☑ Sección **Optimizar** (ya no es marcador de posición): selector de perfil, recomendaciones por área y plan con casillas; «Añadir los marcados a Cambios» lleva a la sección Cambios (en modo solo lectura se explica cómo cambiar de modo). Cambios avisa cuando hay limpiezas no reversibles, también en la confirmación.
+- ☐ `core::disk::classify` (reglas del escaneo, todas las cuentas y cualquier unidad) sigue en código: clasifica para mostrar; `cleanup.toml` define lo que se puede limpiar. Sin botón de limpieza en la vista Discos (se hace desde Optimizar).
+- ☐ Fuera por ahora: vaciar la Papelera, `Windows.old`, caché de Windows Update y Optimización de distribución (necesitan parar servicios o APIs propias), hibernación (`hiberfil.sys`) e inicio diferido.
+- ☐ Sin probar contra el sistema real (por diseño): `IFileOperation`, el borrado por handle en el broker y si los archivos en uso se saltan sin abortar el lote. Fase 8, con permiso. Las URL de las fuentes nuevas, como las de la fase 5, están sin comprobar en la web.
+- Sin verificar a mano: el aspecto de la sección Optimizar. Exe release (sin `apply`): 6,65 MB, menos que los 6,84 MB anotados en la fase 6 sin causa clara; revisar la medida en la fase 8 con `measure-baseline.ps1`.
 
 ### ☐ Fase 8 — Endurecimiento y primera prueba real
 - ☐ Revisión de seguridad independiente (subagente acotado en Sonnet).

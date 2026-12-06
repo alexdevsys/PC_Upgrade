@@ -9,6 +9,7 @@
 
 #[cfg(feature = "apply")]
 pub mod apply;
+mod cleanup;
 mod com;
 mod diagnostics;
 mod dialog;

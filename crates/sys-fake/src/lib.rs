@@ -335,7 +335,9 @@ impl FakeSystem {
 
     fn build(scenario: Scenario, fail_with: Option<SysError>) -> Self {
         let fs = disk::FakeFs::new(&scenario.disks);
-        let state = Mutex::new(FakeState::new(scenario.inventory.clone()));
+        let mut initial = FakeState::new(scenario.inventory.clone());
+        initial.running = scenario.processes.iter().map(|p| p.name.to_lowercase()).collect();
+        let state = Mutex::new(initial);
         Self { scenario: Arc::new(scenario), fail_with, fs, state }
     }
 
@@ -393,6 +395,15 @@ impl VolumeSource for FakeSystem {
     fn volumes(&self) -> Result<Vec<Volume>, SysError> {
         self.check()?;
         Ok(self.scenario.disks.volumes.clone())
+    }
+
+    fn game_libraries(&self, volumes: &[Volume]) -> Vec<String> {
+        volumes
+            .iter()
+            .filter(|v| pcu_core::disk::holds_local_data(v))
+            .flat_map(|v| pcu_core::disk::GAME_LIBRARY_CANDIDATES.iter().map(move |c| format!("{}{c}", v.root)))
+            .filter(|path| self.fs.list(path, &mut |_| {}).is_ok())
+            .collect()
     }
 }
 

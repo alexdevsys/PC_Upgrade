@@ -1,0 +1,67 @@
+# System settings built from typed actions (PLAN phase 7). Each action comes from the
+# closed list the engine accepts: `registry` names a `KnownKey` (WINDOWS_APIS §17) and
+# `power_scheme` a power plan GUID. `recommend` is `apply` or `keep`; entries kept in every
+# profile are still offered as optional in the Optimise section. Everything here is
+# reversible from the history (the prior value, or its absence, is journaled).
+
+[[tweak]]
+id = "game-dvr-off"
+actions = [{ registry = "game-dvr-enabled", value = 0 }, { registry = "app-capture-enabled", value = 0 }]
+title = { es = "Desactivar la grabación en segundo plano de Xbox Game Bar", en = "Turn off Xbox Game Bar background recording" }
+what = { es = "Game Bar puede grabar continuamente los últimos minutos de juego para guardarlos como clip.", en = "Game Bar can continuously record the last minutes of gameplay so they can be saved as a clip." }
+impact = { es = "La grabación continua usa GPU y disco mientras juegas. Sin ella no se pueden guardar clips de «lo que acaba de pasar»; las capturas manuales siguen funcionando.", en = "Continuous recording uses GPU and disk while you play. Without it you cannot save clips of what just happened; manual captures still work." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "apply" }
+revert = { es = "Revertir desde el historial vuelve a dejar los dos valores como estaban.", en = "Reverting from the history puts both values back as they were." }
+sources = ["https://support.xbox.com/help/games-apps/game-setup-and-play/get-to-know-game-bar-on-windows-10"]
+reviewed = "2026-12-06"
+
+[[tweak]]
+id = "high-performance-power-plan"
+actions = [{ power_scheme = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" }]
+title = { es = "Plan de energía «Alto rendimiento»", en = "\"High performance\" power plan" }
+what = { es = "Plan de energía de Windows que mantiene el procesador listo para trabajar a su frecuencia máxima.", en = "Windows power plan that keeps the processor ready to run at full speed." }
+impact = { es = "Reduce algo la latencia al subir de frecuencia; en sobremesa la diferencia en juegos suele ser pequeña. Gasta más energía y genera más calor. En portátiles no se propone (batería).", en = "Slightly lowers the delay when the CPU speeds up; on desktops the difference in games is usually small. Uses more power and makes more heat. Not offered on laptops (battery)." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "apply" }
+conditions = ["desktop"]
+revert = { es = "Revertir desde el historial vuelve a activar el plan que había antes.", en = "Reverting from the history activates the previous plan again." }
+note = { es = "En equipos con «Modern Standby» este plan puede no existir: la acción fallará sin cambiar nada.", en = "On Modern Standby PCs this plan may not exist: the action fails without changing anything." }
+sources = ["https://learn.microsoft.com/windows-hardware/customize/power-settings/configure-power-settings"]
+reviewed = "2026-12-06"
+
+[[tweak]]
+id = "visual-effects-performance"
+actions = [{ registry = "visual-fx-setting", value = 2 }]
+title = { es = "Efectos visuales: ajustar para obtener el mejor rendimiento", en = "Visual effects: adjust for best performance" }
+what = { es = "Desactiva animaciones, sombras y transparencias del escritorio.", en = "Turns off desktop animations, shadows and transparency." }
+impact = { es = "Ganancia pequeña, apreciable solo en equipos modestos o sin gráfica dedicada. El escritorio se ve más plano. Se aplica al volver a iniciar sesión.", en = "Small gain, noticeable only on modest PCs or without a dedicated GPU. The desktop looks flatter. Takes effect at the next sign-in." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Revertir desde el historial y volver a iniciar sesión.", en = "Revert from the history and sign in again." }
+sources = ["https://support.microsoft.com/windows/tips-to-improve-pc-performance-in-windows-b3b3ef5b-5953-fb6a-2528-4bbed82fba96"]
+reviewed = "2026-12-06"
+
+[[tweak]]
+id = "activity-history-off"
+actions = [{ registry = "publish-user-activities", value = 0 }]
+title = { es = "No publicar el historial de actividad", en = "Do not publish activity history" }
+what = { es = "Directiva del equipo que impide que Windows guarde y sincronice las aplicaciones y archivos que usas.", en = "Machine policy that stops Windows from storing and syncing the apps and files you use." }
+impact = { es = "Ajuste de privacidad, no de rendimiento. Requiere administrador.", en = "A privacy setting, not a performance one. Needs administrator rights." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Revertir desde el historial borra la directiva si no existía.", en = "Reverting from the history removes the policy if it did not exist." }
+sources = ["https://learn.microsoft.com/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"]
+reviewed = "2026-12-06"
+
+[[tweak]]
+id = "diagnostic-data-required"
+actions = [{ registry = "allow-telemetry", value = 1 }]
+title = { es = "Datos de diagnóstico: solo los obligatorios", en = "Diagnostic data: required only" }
+what = { es = "Directiva que limita los datos de diagnóstico que Windows envía a Microsoft al nivel «obligatorio».", en = "Policy that limits the diagnostic data Windows sends to Microsoft to the \"required\" level." }
+impact = { es = "Ajuste de privacidad, no de rendimiento. En Windows Home y Pro es el mínimo posible. Requiere administrador.", en = "A privacy setting, not a performance one. On Windows Home and Pro it is the lowest level possible. Needs administrator rights." }
+risk = "low"
+recommend = { conservative = "keep", balanced = "keep", gaming = "keep" }
+revert = { es = "Revertir desde el historial borra la directiva si no existía.", en = "Reverting from the history removes the policy if it did not exist." }
+sources = ["https://learn.microsoft.com/windows/privacy/configure-windows-diagnostic-data-in-your-organization"]
+reviewed = "2026-12-06"

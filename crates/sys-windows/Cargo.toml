@@ -25,6 +25,8 @@ apply = [
 
 [dependencies]
 pcu-core.workspace = true
+# Cleanup ids resolve to locations only through the built-in knowledge base.
+pcu-knowledge.workspace = true
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.101"

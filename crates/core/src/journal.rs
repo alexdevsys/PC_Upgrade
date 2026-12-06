@@ -56,6 +56,9 @@ pub enum Record {
         seq: u32,
         at: i64,
         error: Option<String>,
+        /// State read after a change the app cannot revert (cleanup).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<State>,
     },
     Reverted {
         batch: String,
@@ -185,6 +188,8 @@ pub struct StepRecord {
     pub prior: State,
     /// `None`: the intent was written but no result (interrupted).
     pub applied: Option<Result<(), String>>,
+    /// State read after a change the app cannot revert (cleanup).
+    pub after: Option<State>,
     pub reverted: Option<Result<(), String>>,
 }
 
@@ -192,7 +197,7 @@ impl StepRecord {
     /// May have changed the system and has not been successfully reverted.
     /// Interrupted steps count: the revert itself checks the current state.
     pub fn revertible(&self) -> bool {
-        !matches!(self.applied, Some(Err(_))) && !matches!(self.reverted, Some(Ok(())))
+        self.action.revertible() && !matches!(self.applied, Some(Err(_))) && !matches!(self.reverted, Some(Ok(())))
     }
 
     pub fn interrupted(&self) -> bool {
@@ -272,11 +277,14 @@ fn apply_record(batches: &mut HashMap<String, BatchRecord>, r: Record) -> bool {
         }
         Record::Intent { batch, seq, action, prior, .. } => batches
             .get_mut(&batch)
-            .map(|b| b.steps.push(StepRecord { seq, action, prior, applied: None, reverted: None }))
+            .map(|b| b.steps.push(StepRecord { seq, action, prior, applied: None, after: None, reverted: None }))
             .is_some(),
-        Record::Applied { batch, seq, error, .. } => {
-            step(batches, &batch, seq).map(|s| s.applied = Some(to_result(error))).is_some()
-        }
+        Record::Applied { batch, seq, error, after, .. } => step(batches, &batch, seq)
+            .map(|s| {
+                s.applied = Some(to_result(error));
+                s.after = after;
+            })
+            .is_some(),
         Record::Reverted { batch, seq, error, .. } => {
             step(batches, &batch, seq).map(|s| s.reverted = Some(to_result(error))).is_some()
         }
@@ -312,7 +320,7 @@ mod tests {
         let j = Journal::in_memory();
         j.append(&start("a", 1)).unwrap();
         j.append(&intent("a", 0)).unwrap();
-        j.append(&Record::Applied { batch: "a".into(), seq: 0, at: 2, error: None }).unwrap();
+        j.append(&Record::Applied { batch: "a".into(), seq: 0, at: 2, error: None, after: None }).unwrap();
         j.append(&Record::BatchEnd { batch: "a".into(), at: 3, aborted: false }).unwrap();
         j.append(&start("b", 10)).unwrap();
         j.append(&intent("b", 0)).unwrap(); // crash here
@@ -330,9 +338,10 @@ mod tests {
         let j = Journal::in_memory();
         j.append(&start("a", 1)).unwrap();
         j.append(&intent("a", 0)).unwrap();
-        j.append(&Record::Applied { batch: "a".into(), seq: 0, at: 2, error: Some("denied".into()) }).unwrap();
+        j.append(&Record::Applied { batch: "a".into(), seq: 0, at: 2, error: Some("denied".into()), after: None })
+            .unwrap();
         j.append(&intent("a", 1)).unwrap();
-        j.append(&Record::Applied { batch: "a".into(), seq: 1, at: 2, error: None }).unwrap();
+        j.append(&Record::Applied { batch: "a".into(), seq: 1, at: 2, error: None, after: None }).unwrap();
         j.append(&Record::Reverted { batch: "a".into(), seq: 1, at: 5, error: None }).unwrap();
         let b = &j.load().unwrap().batches[0];
         assert_eq!(b.revertible_steps().count(), 0);

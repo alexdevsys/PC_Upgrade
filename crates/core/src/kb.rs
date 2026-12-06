@@ -5,6 +5,8 @@
 //! data plus the pure rule that turns a recommendation into advice for one
 //! machine and profile.
 
+use crate::action::{Action, KnownKey};
+use crate::cleanup::CleanupSpec;
 pub use crate::disk::Risk;
 use crate::inventory::StartKind;
 
@@ -45,6 +47,10 @@ pub enum Advice {
     DisableStartup,
     /// Worth a look, no automatic action.
     Review,
+    /// Tweak: apply it.
+    Apply,
+    /// Cleanup: propose it.
+    Propose,
 }
 
 /// One recommendation per profile.
@@ -225,6 +231,50 @@ impl StartupEntry {
             Some(n) => lower_name == n,
         };
         image_ok && name_ok
+    }
+}
+
+/// One change of a tweak, from the closed list of actions (`tweaks.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TweakAction {
+    Registry(KnownKey, u32),
+    /// Lower-case power plan GUID.
+    PowerScheme(&'static str),
+}
+
+impl TweakAction {
+    pub fn action(self) -> Action {
+        match self {
+            Self::Registry(key, value) => Action::SetRegistryDword { key, value },
+            Self::PowerScheme(g) => Action::SetPowerScheme { scheme: g.to_owned() },
+        }
+    }
+}
+
+/// A named system setting built from typed actions (PLAN phase 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TweakEntry {
+    pub actions: &'static [TweakAction],
+    pub entry: Entry,
+}
+
+/// A cleanable location (`cleanup.toml`, KNOWLEDGE_BASE §3.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CleanupEntry {
+    pub spec: CleanupSpec,
+    pub entry: Entry,
+}
+
+impl CleanupEntry {
+    /// The action that cleans it: to the Recycle Bin unless `permanent` is
+    /// asked for and allowed. System folders are always deleted for good by
+    /// the elevated helper, through checked handles (ADR-022).
+    pub fn action(&self, permanent: bool) -> Action {
+        Action::CleanFolder {
+            id: self.entry.id.to_owned(),
+            admin: self.spec.needs_admin,
+            permanent: self.spec.needs_admin || (permanent && self.spec.permanent_allowed),
+        }
     }
 }
 

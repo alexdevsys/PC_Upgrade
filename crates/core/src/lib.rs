@@ -7,9 +7,11 @@
 #![forbid(unsafe_code)]
 
 pub mod action;
+pub mod advice;
 mod backend;
 pub mod batch;
 pub mod broker;
+pub mod cleanup;
 pub mod diagnose;
 pub mod disk;
 mod error;

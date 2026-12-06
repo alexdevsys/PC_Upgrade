@@ -7,14 +7,18 @@ mod en;
 mod es;
 mod findings;
 mod inventory;
+mod optimize;
 
-pub use changes::{describe, error_text, mode_label, restore_point_text, revert_text, state_text, step_text};
+pub use changes::{
+    describe, error_text, mode_label, restore_point_text, revert_text, state_text, step_text, target_text,
+};
 pub use disk::{cleanup_text, format_count, media_label, risk_label, storage_finding_text};
 pub use findings::{FindingText, finding_text};
 pub use inventory::{
     advice_label, condition_label, format_datetime, location_label, profile_label, service_state_label, start_label,
     startup_state_label, task_state_label, trigger_label,
 };
+pub use optimize::{area_label, group_label, profile_description, recommendation_text, reversibility_label};
 
 use pcu_core::UiLanguage;
 
@@ -96,7 +100,6 @@ pub struct Strings {
     pub retry: &'static str,
 
     // Placeholders
-    pub coming_soon: &'static str,
 
     // Settings
     pub settings_language: &'static str,
@@ -209,11 +212,6 @@ pub fn format_rate(lang: Lang, bytes_per_sec: f64) -> String {
     format!("{}/s", format_bytes(lang, bytes_per_sec.max(0.0) as u64))
 }
 
-/// "Available in phase N" for a not-yet-built section.
-pub fn coming_in_phase(lang: Lang, phase: u8) -> String {
-    format!("{} {phase}.", lang.strings().coming_soon)
-}
-
 /// Human-readable size with binary units (KiB = 1024 B), one decimal, localised separator.
 pub fn format_bytes(lang: Lang, bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
@@ -246,12 +244,9 @@ mod tests {
     #[test]
     fn languages_differ_and_are_not_empty() {
         let (es, en) = (Lang::Es.strings(), Lang::En.strings());
-        for (a, b) in [
-            (es.nav_summary, en.nav_summary),
-            (es.mode_read_only, en.mode_read_only),
-            (es.coming_soon, en.coming_soon),
-            (es.about_text, en.about_text),
-        ] {
+        for (a, b) in
+            [(es.nav_summary, en.nav_summary), (es.mode_read_only, en.mode_read_only), (es.about_text, en.about_text)]
+        {
             assert!(!a.is_empty() && !b.is_empty());
             assert_ne!(a, b);
         }
@@ -262,10 +257,5 @@ mod tests {
         assert_eq!(format_percent(Lang::Es, 12.34), "12,3 %");
         assert_eq!(format_percent(Lang::En, 12.34), "12.3%");
         assert_eq!(format_rate(Lang::En, 1536.0), "1.5 KB/s");
-    }
-
-    #[test]
-    fn phase_placeholder_mentions_the_phase() {
-        assert!(coming_in_phase(Lang::En, 4).ends_with(" 4."));
     }
 }

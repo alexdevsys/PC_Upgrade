@@ -26,6 +26,7 @@ pub struct ChangeStrings {
     pub needs_admin: &'static str,
     pub needs_admin_tip: &'static str,
     pub reversible: &'static str,
+    pub cleanup_not_revertible: &'static str,
     pub no_change: &'static str,
     pub remove: &'static str,
     pub clear: &'static str,
@@ -99,6 +100,7 @@ static ES: ChangeStrings = ChangeStrings {
     needs_admin: "Admin",
     needs_admin_tip: "Requiere permisos de administrador: Windows lo pedirá una vez (UAC) y el permiso dura hasta cerrar la aplicación.",
     reversible: "Reversible desde el historial.",
+    cleanup_not_revertible: "La limpieza no se puede deshacer desde la app: lo enviado a la Papelera se restaura desde ella; lo borrado de forma definitiva (carpetas del sistema o si lo eliges) no se recupera. El resto de cambios sí se revierten desde el historial.",
     no_change: "ya está así",
     remove: "Quitar",
     clear: "Vaciar la lista",
@@ -171,6 +173,7 @@ static EN: ChangeStrings = ChangeStrings {
     needs_admin: "Admin",
     needs_admin_tip: "Needs administrator rights: Windows asks once (UAC) and the permission lasts until the app closes.",
     reversible: "Can be reverted from the history.",
+    cleanup_not_revertible: "Cleanups cannot be undone from the app: files sent to the Recycle Bin are restored from it; files deleted for good (system folders, or if you choose so) cannot be recovered. Every other change can be reverted from the history.",
     no_change: "already set",
     remove: "Remove",
     clear: "Clear the list",
@@ -322,6 +325,26 @@ pub fn describe(lang: Lang, action: &Action) -> String {
         }
         Action::SetRegistryDword { key, .. } => known_key_label(lang, *key).to_owned(),
         Action::SetPowerScheme { .. } => (if es { "Plan de energía" } else { "Power plan" }).to_owned(),
+        Action::CleanFolder { id, .. } => {
+            let title = pcu_knowledge::cleanup(id)
+                .map_or(id.as_str(), |e| if es { e.entry.title.es } else { e.entry.title.en });
+            if es { format!("Limpiar: {title}") } else { format!("Clean: {title}") }
+        }
+    }
+}
+
+/// What the change leaves behind, for the "after" column. A cleanup says
+/// where the files go instead of "0 files".
+pub fn target_text(lang: Lang, action: &Action) -> String {
+    let es = lang == Lang::Es;
+    match action {
+        Action::CleanFolder { permanent: false, .. } => {
+            (if es { "a la Papelera" } else { "to the Recycle Bin" }).to_owned()
+        }
+        Action::CleanFolder { permanent: true, .. } => {
+            (if es { "borrado definitivo" } else { "deleted for good" }).to_owned()
+        }
+        other => state_text(lang, &other.target()),
     }
 }
 
@@ -334,6 +357,19 @@ pub fn state_text(lang: Lang, state: &State) -> String {
         State::Dword(None) => c.not_set.to_owned(),
         State::Dword(Some(v)) => v.to_string(),
         State::PowerScheme(g) => power_scheme_label(lang, g),
+        State::Files { files, bytes } => files_text(lang, *files, *bytes),
+    }
+}
+
+/// `1 234 archivos (1,2 GB)`.
+pub fn files_text(lang: Lang, files: u64, bytes: u64) -> String {
+    let n = super::format_count(lang, files);
+    let size = super::format_bytes(lang, bytes);
+    match (lang, files) {
+        (Lang::Es, 1) => format!("1 archivo ({size})"),
+        (Lang::Es, _) => format!("{n} archivos ({size})"),
+        (Lang::En, 1) => format!("1 file ({size})"),
+        (Lang::En, _) => format!("{n} files ({size})"),
     }
 }
 
@@ -342,6 +378,12 @@ pub fn error_text(lang: Lang, e: &SysError) -> String {
         SysError::AccessDenied => lang.strings().requires_admin.to_owned(),
         SysError::Cancelled => (if lang == Lang::Es { "cancelado" } else { "cancelled" }).to_owned(),
         SysError::NotFound => (if lang == Lang::Es { "no encontrado" } else { "not found" }).to_owned(),
+        SysError::InUse => (if lang == Lang::Es {
+            "en uso: cierra el programa que lo usa y vuelve a intentarlo"
+        } else {
+            "in use: close the program that uses it and try again"
+        })
+        .to_owned(),
         other => other.to_string(),
     }
 }
@@ -358,6 +400,14 @@ pub fn restore_point_text(lang: Lang, rp: &Result<RestorePoint, impl std::fmt::D
 pub fn step_text(lang: Lang, s: &StepOutcome) -> String {
     let c = lang.chg();
     match s {
+        StepOutcome::Applied { after: Some(State::Files { files, bytes }), .. } if *files > 0 => {
+            let left = files_text(lang, *files, *bytes);
+            if lang == Lang::Es {
+                format!("{} (quedan {left}: en uso o protegidos)", c.step_applied)
+            } else {
+                format!("{} ({left} left: in use or protected)", c.step_applied)
+            }
+        }
         StepOutcome::Applied { .. } => c.step_applied.to_owned(),
         StepOutcome::Unchanged => c.step_unchanged.to_owned(),
         StepOutcome::Skipped => c.step_skipped.to_owned(),
@@ -394,6 +444,7 @@ mod tests {
             },
             Action::SetRegistryDword { key: KnownKey::GameDvrEnabled, value: 0 },
             Action::SetPowerScheme { scheme: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".into() },
+            Action::CleanFolder { id: "user-temp".into(), admin: false, permanent: false },
         ];
         for a in &actions {
             let (es, en) = (describe(Lang::Es, a), describe(Lang::En, a));
@@ -402,5 +453,8 @@ mod tests {
         }
         assert_eq!(state_text(Lang::En, &actions[4].target()), "High performance");
         assert_eq!(state_text(Lang::Es, &State::Dword(None)), "(sin definir)");
+        assert_eq!(describe(Lang::En, &actions[5]), "Clean: User temporary files");
+        assert_eq!(target_text(Lang::Es, &actions[5]), "a la Papelera");
+        assert!(state_text(Lang::Es, &State::Files { files: 2, bytes: 2048 }).starts_with("2 archivos"));
     }
 }

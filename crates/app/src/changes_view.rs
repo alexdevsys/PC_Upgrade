@@ -14,7 +14,7 @@ use pcu_core::{Backend, Mode, SysError};
 
 use crate::i18n::{
     Lang, describe, error_text, format_datetime, mode_label, restore_point_text, revert_text, risk_label, state_text,
-    step_text,
+    step_text, target_text,
 };
 use crate::worker::Pending;
 
@@ -275,7 +275,7 @@ impl ChangesView {
                         ui.colored_label(ui.visuals().error_fg_color, error_text(lang, e));
                     }
                 }
-                let after = state_text(lang, &p.action.target());
+                let after = target_text(lang, &p.action);
                 if preview.is_some_and(Preview::no_change) {
                     ui.weak(format!("{after} ({})", c.no_change));
                 } else {
@@ -296,7 +296,11 @@ impl ChangesView {
         if let Some(i) = remove {
             self.queue.remove(i);
         }
-        ui.weak(c.reversible);
+        if self.queue.items.iter().all(|p| p.action.revertible()) {
+            ui.weak(c.reversible);
+        } else {
+            ui.label(RichText::new(c.cleanup_not_revertible).color(ui.visuals().warn_fg_color));
+        }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             if mode == Mode::Apply && exec.applier.is_some() {
@@ -336,7 +340,7 @@ impl ChangesView {
             ui.label(c.confirm_body);
             ui.add_space(6.0);
             for p in &self.queue.items {
-                ui.label(format!("• {} → {}", describe(lang, &p.action), state_text(lang, &p.action.target())));
+                ui.label(format!("• {} → {}", describe(lang, &p.action), target_text(lang, &p.action)));
             }
             ui.add_space(6.0);
             if admin {
@@ -344,6 +348,9 @@ impl ChangesView {
             }
             if !self.restore_point {
                 ui.label(RichText::new(c.confirm_no_restore).color(ui.visuals().warn_fg_color));
+            }
+            if self.queue.items.iter().any(|p| !p.action.revertible()) {
+                ui.label(RichText::new(c.cleanup_not_revertible).color(ui.visuals().warn_fg_color));
             }
             if high {
                 ui.checkbox(&mut high_ack, RichText::new(c.high_risk_ack).color(risk_color(Risk::High)));
@@ -419,7 +426,7 @@ impl ChangesView {
                     let text = format!(
                         "• {} → {}: {}",
                         describe(lang, &p.action),
-                        state_text(lang, &p.action.target()),
+                        target_text(lang, &p.action),
                         step_text(lang, step)
                     );
                     if matches!(step, StepOutcome::Failed(_)) {
@@ -436,7 +443,7 @@ impl ChangesView {
                     .zip(&out.steps)
                     .enumerate()
                     .filter_map(|(seq, (p, s))| match s {
-                        StepOutcome::Applied { prior } => Some(RevertItem {
+                        StepOutcome::Applied { prior, .. } if p.action.revertible() => Some(RevertItem {
                             batch: out.batch_id.clone(),
                             seq: u32::try_from(seq).unwrap_or(u32::MAX),
                             action: p.action.clone(),
@@ -529,7 +536,7 @@ fn batch_ui(ui: &mut Ui, lang: Lang, batch: &BatchRecord, can_revert: bool) -> O
                     "{}: {} → {} · {status}",
                     describe(lang, &step.action),
                     state_text(lang, &step.prior),
-                    state_text(lang, &step.action.target()),
+                    target_text(lang, &step.action),
                 ));
                 if step.revertible() && ui.add_enabled(can_revert, egui::Button::new(c.revert_one).small()).clicked() {
                     out = Some(vec![RevertItem::from_step(&batch.id, step)]);

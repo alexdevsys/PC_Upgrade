@@ -60,6 +60,7 @@ pub enum WireError {
     NotFound,
     Unsupported,
     Cancelled,
+    InUse,
     Invalid(String),
     Other { code: i64, context: String },
 }
@@ -71,6 +72,7 @@ impl From<&SysError> for WireError {
             SysError::NotFound => Self::NotFound,
             SysError::Unsupported => Self::Unsupported,
             SysError::Cancelled => Self::Cancelled,
+            SysError::InUse => Self::InUse,
             SysError::Invalid(why) => Self::Invalid((*why).to_owned()),
             SysError::Other { code, context } => Self::Other { code: *code, context: (*context).to_owned() },
         }
@@ -84,6 +86,7 @@ impl From<WireError> for SysError {
             WireError::NotFound => Self::NotFound,
             WireError::Unsupported => Self::Unsupported,
             WireError::Cancelled => Self::Cancelled,
+            WireError::InUse => Self::InUse,
             WireError::Invalid(_) => Self::Invalid("refused by the elevated helper"),
             WireError::Other { code, .. } => Self::Other { code, context: "elevated helper" },
         }

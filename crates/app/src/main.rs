@@ -16,6 +16,7 @@ mod changes_view;
 mod disk_view;
 mod i18n;
 mod inventory_view;
+mod optimize_view;
 mod perf_view;
 mod report;
 mod sampler;

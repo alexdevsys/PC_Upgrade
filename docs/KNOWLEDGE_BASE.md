@@ -75,8 +75,15 @@ Lo que **no** está en la base se muestra como **«Desconocido»**: con sus dato
 | `owner_processes` | Si alguno está abierto, no se propone (`FiveM.exe`, `chrome.exe`…). |
 | `needs_admin` | `true` para ubicaciones como `Windows\Temp`. |
 | `regenerates` | `true` si la app lo vuelve a crear (caché). Se explica el coste: «el siguiente arranque tardará más / volverá a descargar». |
-| `delete_mode` | `recycle` (por defecto) o `permanent-allowed` (solo si mandarlo a la Papelera no tiene sentido, p. ej. volúmenes de GB que llenarían la Papelera; siempre con confirmación). |
-| `recommend.*` | `propose`, `skip`. |
+| `delete_mode` | `recycle` (por defecto), `permanent-allowed` (el usuario puede elegir borrado definitivo; solo cachés que se regeneran) o `permanent` (obligatorio para `needs_admin`: el broker borra por handle sin Papelera, ADR-022). |
+| `kind` | Opcional: categoría del escaneo de la fase 4 (`user-temp`, `browser-cache`, `shader-cache`…). |
+| `recommend.*` | `propose`, `skip`. El perfil conservador puede proponer limpiezas (van a la Papelera y no desactivan nada). |
+
+### 3.6 Ajustes (`tweaks.toml`, fase 7)
+| Campo | Descripción |
+|---|---|
+| `actions` | Lista de `{ registry = "<KnownKey en kebab-case>", value = N }` o `{ power_scheme = "<GUID>" }`. Solo la lista cerrada del motor de acciones. |
+| `recommend.*` | `keep`, `apply`. Los que quedan en `keep` se ofrecen como opcionales. Si hay `conditions` y no se sabe que se cumplen, el ajuste no se ofrece. |
 
 Reglas fijas del motor de limpieza (no configurables desde la base): solo se borra **contenido**, nunca la carpeta raíz; nunca se cambian propietarios ni ACL; se saltan reparse points; existe una lista de rutas protegidas en código (`Windows\Prefetch`, `System32`, perfiles de otros usuarios, `Documents`, `Desktop`…) que gana a cualquier entrada.
 

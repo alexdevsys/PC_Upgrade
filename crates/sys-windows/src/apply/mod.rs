@@ -9,6 +9,7 @@
 //! Nothing here is ever run by the tests against the real system.
 
 mod broker;
+mod clean;
 
 use std::sync::{Mutex, PoisonError};
 
@@ -266,6 +267,7 @@ impl Applier for LocalApplier {
                 set_dword(hive(*key), key.path(), key.value_name(), *v)
             }
             (Action::SetPowerScheme { .. }, State::PowerScheme(g)) => set_power_scheme(g),
+            (Action::CleanFolder { id, admin, permanent }, State::Files { .. }) => clean::clean(id, *admin, *permanent),
             _ => Err(SysError::Invalid("state")),
         }
     }

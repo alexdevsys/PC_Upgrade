@@ -7,6 +7,7 @@ use crate::changes_view::{ChangesView, Executor};
 use crate::disk_view::DiskView;
 use crate::i18n::{self, Lang, Strings};
 use crate::inventory_view::InventoryView;
+use crate::optimize_view::OptimizeView;
 use crate::perf_view::PerfView;
 use crate::worker::Pending;
 
@@ -46,20 +47,6 @@ impl Section {
             Section::Settings => s.nav_settings,
         }
     }
-
-    /// PLAN phase in which a placeholder section gets real content.
-    fn planned_phase(self) -> Option<u8> {
-        match self {
-            Section::Summary
-            | Section::Settings
-            | Section::Performance
-            | Section::Disks
-            | Section::Startup
-            | Section::Services
-            | Section::History => None,
-            Section::Optimize => Some(7),
-        }
-    }
 }
 
 pub struct PcUpgradeApp {
@@ -75,6 +62,7 @@ pub struct PcUpgradeApp {
     perf: PerfView,
     disks: DiskView,
     inventory: InventoryView,
+    optimize: OptimizeView,
     changes: ChangesView,
 }
 
@@ -105,6 +93,7 @@ impl PcUpgradeApp {
             perf: PerfView::default(),
             disks: DiskView::default(),
             inventory: InventoryView::default(),
+            optimize: OptimizeView::default(),
             changes: ChangesView::default(),
         }
     }
@@ -156,7 +145,6 @@ impl PcUpgradeApp {
     }
 
     fn content(&mut self, ui: &mut egui::Ui) {
-        let s = self.lang.strings();
         match self.section {
             Section::Summary => self.summary(ui),
             Section::Performance => {
@@ -182,18 +170,20 @@ impl PcUpgradeApp {
                 };
                 self.inventory.services_ui(ui, self.lang, &self.backend, system, self.mode, &mut self.changes.queue);
             }
+            Section::Optimize => {
+                let system = match &self.system {
+                    Pending::Ready(Ok(info)) => Some(info),
+                    _ => None,
+                };
+                if self.optimize.ui(ui, self.lang, &self.backend, system, self.mode, &mut self.changes.queue) {
+                    self.section = Section::History;
+                }
+            }
             Section::History => {
                 let modes = Mode::available(self.can_apply);
                 self.changes.ui(ui, self.lang, &mut self.mode, modes, &self.backend, &self.exec);
             }
             Section::Settings => self.settings(ui),
-            other => {
-                ui.heading(other.label(s));
-                ui.add_space(8.0);
-                if let Some(phase) = other.planned_phase() {
-                    ui.weak(i18n::coming_in_phase(self.lang, phase));
-                }
-            }
         }
     }
 
@@ -277,13 +267,16 @@ impl eframe::App for PcUpgradeApp {
         match self.section {
             Section::Startup => self.inventory.activate_startup(ui.ctx(), &self.backend),
             Section::Services => self.inventory.activate_services(ui.ctx(), &self.backend),
+            Section::Optimize => self.optimize.activate(ui.ctx(), &self.backend),
             _ => {}
         }
         self.changes.poll(&self.exec);
         if std::mem::take(&mut self.changes.system_changed) {
             self.inventory.invalidate();
+            self.optimize.invalidate();
         }
         self.inventory.poll();
+        self.optimize.poll();
 
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.add_space(4.0);

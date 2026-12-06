@@ -33,8 +33,6 @@ pub static EN: Strings = Strings {
     requires_admin: "Requires administrator",
     retry: "Retry",
 
-    coming_soon: "This section arrives in phase",
-
     settings_language: "Language",
     settings_theme: "Theme",
     theme_system: "System",

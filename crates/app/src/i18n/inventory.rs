@@ -283,6 +283,20 @@ pub fn advice_label(lang: Lang, a: Advice) -> &'static str {
                 "Review"
             }
         }
+        Advice::Apply => {
+            if es {
+                "Aplicar"
+            } else {
+                "Apply"
+            }
+        }
+        Advice::Propose => {
+            if es {
+                "Proponer"
+            } else {
+                "Propose"
+            }
+        }
     }
 }
 

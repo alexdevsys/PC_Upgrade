@@ -64,6 +64,9 @@ pub struct BatchRequest {
 pub enum StepOutcome {
     Applied {
         prior: State,
+        /// For changes the app cannot revert (cleanup): the state read right
+        /// after, e.g. the files left because they were in use.
+        after: Option<State>,
     },
     /// Already in the target state: nothing written.
     Unchanged,
@@ -160,7 +163,7 @@ fn apply_one(applier: &dyn Applier, journal: &Journal, batch: &str, seq: u32, ac
     if prior == target {
         return StepOutcome::Unchanged;
     }
-    if !action.accepts(&prior) {
+    if action.revertible() && !action.accepts(&prior) {
         // A state we could not write back must not be overwritten.
         return StepOutcome::Failed(SysError::Unsupported);
     }
@@ -170,14 +173,19 @@ fn apply_one(applier: &dyn Applier, journal: &Journal, batch: &str, seq: u32, ac
         return StepOutcome::Failed(e);
     }
     let result = applier.write_state(action, &target);
+    let after = match &result {
+        Ok(()) if !action.revertible() => applier.read_state(action).ok(),
+        _ => None,
+    };
     let _ = journal.append(&Record::Applied {
         batch: batch.to_owned(),
         seq,
         at: now_secs(),
         error: result.as_ref().err().map(ToString::to_string),
+        after: after.clone(),
     });
     match result {
-        Ok(()) => StepOutcome::Applied { prior },
+        Ok(()) => StepOutcome::Applied { prior, after },
         Err(e) => StepOutcome::Failed(e),
     }
 }
@@ -236,6 +244,9 @@ pub fn revert(applier: &dyn Applier, journal: &Journal, items: &[RevertItem]) ->
 }
 
 fn revert_one(applier: &dyn Applier, item: &RevertItem) -> RevertOutcome {
+    if !item.action.revertible() {
+        return RevertOutcome::Failed(SysError::Unsupported);
+    }
     if let Err(e) = item.action.validate() {
         return RevertOutcome::Failed(e);
     }
@@ -404,6 +415,27 @@ pub(crate) mod tests {
         assert_eq!(revert(&m, &j, &items), [RevertOutcome::ChangedSince(State::ServiceStart(ServiceStart::Manual))]);
         assert_eq!(m.get(&a), Some(State::ServiceStart(ServiceStart::Manual)));
         assert_eq!(j.load().unwrap().batches[0].revertible_steps().count(), 1, "still offered");
+    }
+
+    #[test]
+    fn cleanup_steps_record_what_is_left_and_are_never_reverted() {
+        let clean = Action::CleanFolder { id: "user-temp".into(), admin: false, permanent: false };
+        let m = MemApplier::with(&[(&clean, State::Files { files: 10, bytes: 1000 })]);
+        let j = Journal::in_memory();
+        let out = run_batch(&m, &j, &req(vec![clean.clone()]), |_| {}).unwrap();
+        let empty = State::Files { files: 0, bytes: 0 };
+        assert_eq!(
+            out.steps,
+            [StepOutcome::Applied { prior: State::Files { files: 10, bytes: 1000 }, after: Some(empty.clone()) }]
+        );
+        let batch = &j.load().unwrap().batches[0];
+        assert_eq!(batch.steps[0].after, Some(empty));
+        assert_eq!(batch.revertible_steps().count(), 0);
+        let item = RevertItem::from_step(&batch.id, &batch.steps[0]);
+        assert_eq!(revert(&m, &j, &[item]), [RevertOutcome::Failed(SysError::Unsupported)]);
+        // Nothing left to clean: no change.
+        let again = run_batch(&m, &j, &req(vec![clean]), |_| {}).unwrap();
+        assert_eq!(again.steps, [StepOutcome::Unchanged]);
     }
 
     #[test]
