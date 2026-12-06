@@ -4,6 +4,7 @@ use eframe::egui::{self, Color32, RichText, ThemePreference};
 use pcu_core::{Backend, ChassisKind, Mode, SysError, SystemInfo};
 
 use crate::i18n::{self, Lang, Strings};
+use crate::perf_view::PerfView;
 use crate::worker::Pending;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,8 +47,7 @@ impl Section {
     /// PLAN phase in which a placeholder section gets real content.
     fn planned_phase(self) -> Option<u8> {
         match self {
-            Section::Summary | Section::Settings => None,
-            Section::Performance => Some(3),
+            Section::Summary | Section::Settings | Section::Performance => None,
             Section::Disks => Some(4),
             Section::Startup | Section::Services => Some(5),
             Section::History => Some(6),
@@ -64,6 +64,7 @@ pub struct PcUpgradeApp {
     mode: Mode,
     apply_compiled: bool,
     system: Pending<Result<SystemInfo, SysError>>,
+    perf: PerfView,
 }
 
 impl std::fmt::Debug for PcUpgradeApp {
@@ -88,6 +89,7 @@ impl PcUpgradeApp {
             mode: Mode::ReadOnly,
             apply_compiled,
             system,
+            perf: PerfView::default(),
         }
     }
 
@@ -131,6 +133,14 @@ impl PcUpgradeApp {
         let s = self.lang.strings();
         match self.section {
             Section::Summary => self.summary(ui),
+            Section::Performance => {
+                let system = match &self.system {
+                    Pending::Ready(Ok(info)) => Some(info),
+                    _ => None,
+                };
+                let demo = self.backend.name == "demo";
+                self.perf.ui(ui, self.lang, demo, system);
+            }
             Section::Settings => self.settings(ui),
             other => {
                 ui.heading(other.label(s));
@@ -208,6 +218,13 @@ impl PcUpgradeApp {
 impl eframe::App for PcUpgradeApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.system.poll();
+        // The sampler only runs while the Performance view is visible (ARCHITECTURE §4).
+        if self.section == Section::Performance {
+            self.perf.activate(ui.ctx(), &self.backend);
+        } else {
+            self.perf.deactivate();
+        }
+        self.perf.poll();
 
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.add_space(4.0);
@@ -216,7 +233,12 @@ impl eframe::App for PcUpgradeApp {
         });
         egui::Panel::left("navigation").resizable(false).exact_size(170.0).show(ui, |ui| self.navigation(ui));
         egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.content(ui));
+            // The Performance view manages its own (virtualised) scroll areas.
+            if self.section == Section::Performance {
+                self.content(ui);
+            } else {
+                egui::ScrollArea::vertical().show(ui, |ui| self.content(ui));
+            }
         });
     }
 }

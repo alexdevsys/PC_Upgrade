@@ -3,6 +3,9 @@
 
 mod en;
 mod es;
+mod findings;
+
+pub use findings::finding_text;
 
 use pcu_core::UiLanguage;
 
@@ -94,6 +97,107 @@ pub struct Strings {
     pub theme_dark: &'static str,
     pub settings_about: &'static str,
     pub about_text: &'static str,
+
+    // Performance view
+    pub tab_apps: &'static str,
+    pub tab_processes: &'static str,
+    pub tab_system: &'static str,
+    pub tab_diagnosis: &'static str,
+    pub perf_interval: &'static str,
+    pub perf_gpu: &'static str,
+    pub perf_gpu_tooltip: &'static str,
+    pub perf_waiting: &'static str,
+    pub perf_error: &'static str,
+    pub col_name: &'static str,
+    pub col_publisher: &'static str,
+    pub col_processes: &'static str,
+    pub col_cpu: &'static str,
+    pub col_memory: &'static str,
+    pub col_memory_tooltip: &'static str,
+    pub col_working_set: &'static str,
+    pub col_commit: &'static str,
+    pub col_io: &'static str,
+    pub col_io_tooltip: &'static str,
+    pub col_gpu: &'static str,
+    pub col_pid: &'static str,
+    pub col_threads: &'static str,
+    pub col_handles: &'static str,
+    pub kind_service: &'static str,
+    pub kind_windows: &'static str,
+    pub filter_hint: &'static str,
+    pub group_processes_of: &'static str,
+    pub select_group_hint: &'static str,
+    pub sys_cpu: &'static str,
+    pub sys_memory: &'static str,
+    pub sys_in_use: &'static str,
+    pub sys_available: &'static str,
+    pub sys_commit: &'static str,
+    pub sys_standby: &'static str,
+    pub sys_modified: &'static str,
+    pub sys_free: &'static str,
+    pub sys_hard_faults: &'static str,
+    pub sys_hard_faults_tooltip: &'static str,
+    pub sys_disks: &'static str,
+    pub sys_disk: &'static str,
+    pub sys_disk_active: &'static str,
+    pub sys_disk_queue: &'static str,
+    pub sys_disk_throughput: &'static str,
+    pub sys_network: &'static str,
+    pub sys_net_rx: &'static str,
+    pub sys_net_tx: &'static str,
+    pub sys_net_note: &'static str,
+    pub sys_gpu_top: &'static str,
+    pub not_available: &'static str,
+
+    // Diagnosis
+    pub diag_none: &'static str,
+    pub diag_collecting: &'static str,
+    pub sev_info: &'static str,
+    pub sev_warning: &'static str,
+    pub sev_problem: &'static str,
+    pub diag_recommendation: &'static str,
+    pub diag_antivirus: &'static str,
+    pub diag_antivirus_loading: &'static str,
+    pub diag_antivirus_unavailable: &'static str,
+    pub av_enabled: &'static str,
+    pub av_disabled: &'static str,
+    pub av_outdated: &'static str,
+
+    // Report export
+    pub export_title: &'static str,
+    pub export_markdown: &'static str,
+    pub export_json: &'static str,
+    pub export_privacy: &'static str,
+    pub export_saved: &'static str,
+    pub export_failed: &'static str,
+    pub export_no_data: &'static str,
+    pub export_dialog_title: &'static str,
+    pub export_filter_md: &'static str,
+    pub export_filter_json: &'static str,
+    pub report_title: &'static str,
+    pub report_generated: &'static str,
+    pub report_source_demo: &'static str,
+    pub report_system: &'static str,
+    pub report_state: &'static str,
+    pub report_findings: &'static str,
+    pub report_top_memory: &'static str,
+    pub report_top_cpu: &'static str,
+    pub report_none: &'static str,
+    pub report_privacy_note: &'static str,
+}
+
+/// Percentage with one decimal and the local separator ("12,5 %" / "12.5%").
+pub fn format_percent(lang: Lang, value: f32) -> String {
+    let text = format!("{value:.1}").replace('.', &lang.decimal_separator().to_string());
+    match lang {
+        Lang::Es => format!("{text} %"),
+        Lang::En => format!("{text}%"),
+    }
+}
+
+/// Bytes per second with binary units.
+pub fn format_rate(lang: Lang, bytes_per_sec: f64) -> String {
+    format!("{}/s", format_bytes(lang, bytes_per_sec.max(0.0) as u64))
 }
 
 /// "Available in phase N" for a not-yet-built section.
@@ -142,6 +246,13 @@ mod tests {
             assert!(!a.is_empty() && !b.is_empty());
             assert_ne!(a, b);
         }
+    }
+
+    #[test]
+    fn percent_and_rate_formats() {
+        assert_eq!(format_percent(Lang::Es, 12.34), "12,3 %");
+        assert_eq!(format_percent(Lang::En, 12.34), "12.3%");
+        assert_eq!(format_rate(Lang::En, 1536.0), "1.5 KB/s");
     }
 
     #[test]

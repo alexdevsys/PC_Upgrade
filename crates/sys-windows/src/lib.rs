@@ -7,18 +7,32 @@
 
 #![cfg(windows)]
 
+mod diagnostics;
+mod dialog;
+mod pdh;
+mod perf;
+mod process;
 mod registry;
+mod services;
 mod system;
 
 use std::sync::Arc;
 
 use pcu_core::Backend;
 
+pub use diagnostics::WindowsDiagnostics;
+pub use dialog::save_file_dialog;
+pub use perf::WindowsPerf;
 pub use system::WindowsSystem;
 
 /// Builds the real, read-only [`Backend`].
 pub fn backend() -> Backend {
-    Backend { name: "windows", system: Arc::new(WindowsSystem) }
+    Backend {
+        name: "windows",
+        system: Arc::new(WindowsSystem),
+        perf: Arc::new(WindowsPerf),
+        diagnostics: Arc::new(WindowsDiagnostics),
+    }
 }
 
 /// Whether this build contains the write paths.

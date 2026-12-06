@@ -108,3 +108,16 @@
 - **Decisión:** la release usa solo `glow`. `wgpu` cuesta +4,3 MB de exe y +84 MB de RAM (+296 MB privada), muy por encima del umbral de ADR-011. La variante con fallback (+4,4 MB de exe, misma RAM que glow cuando OpenGL funciona) queda **implementada y compilada en `verify.ps1`** (feature `renderer-wgpu`), pero no se distribuye mientras no haya un caso real en el que `glow` no arranque.
 - **Pendiente (fase 8):** probar `glow` en una VM sin aceleración 3D y por Escritorio remoto. Si falla en alguno, se activa el fallback en la release.
 - **Nota sobre RAM:** 57 MB de working set es más que lo previsto en ADR-002 (20-40 MB). La mayor parte es del driver OpenGL al crear el contexto; se revisará con la app ya completa (fase 8), no ahora.
+
+## ADR-018 — Monitorización: contadores crudos en el backend, cálculo en `core` · Aceptada (2026-12-06)
+- **Decisión:**
+  - Los backends devuelven contadores **acumulados** (`RawSnapshot`); `core::perf::PerfTracker` calcula las tasas. CPU por proceso = Δ(kernel+user) / Δ(kernel+user del sistema), sin depender del reloj ni del nº de núcleos. Un PID reutilizado se detecta por la hora de creación.
+  - `PerfSource::open` → `PerfProbe` con estado (búfer reutilizado, cachés de ruta por (PID, creación) y de recursos de versión por ruta, consulta PDH). El simulado usa tiempo simulado (1 s por muestra): tasas deterministas.
+  - `SYSTEM_PROCESS_INFORMATION` completo definido en el propio crate (el de `windows` solo trae la parte documentada), con `assert` de tamaño (256 B en x64) y comprobación de límites de cada registro y cadena.
+  - GPU **desactivada por defecto** (casilla en la vista): la expansión del comodín `GPU Engine(*)` es lo más caro. Uso por proceso = motor más ocupado tras sumar por tipo (criterio del Administrador de tareas).
+  - Red: solo total de adaptadores físicos (`GetIfTable2`, sin interfaces de filtro). La red por proceso necesita ETW elevado: se aplaza hasta tener broker (fase 6+).
+  - Antivirus por WMI `SecurityCenter2` (no por procesos: Defender en modo pasivo sigue ejecutándose y daría falsos positivos). Extensiones: solo se cuentan carpetas/archivos, no se lee ningún dato de navegación.
+  - Detectores en `core::diagnose`, puros y con los umbrales juntos (`thresholds`). Las condiciones «sostenidas» exigen ≥10 puntos y el 80 % de los últimos 15. El historial se reinicia al reabrir la vista.
+  - Exportar informe: `GetSaveFileNameW` (comdlg32, sin crates) en un hilo de trabajo y `std::fs::write` a la ruta que elige el usuario. Es un archivo del usuario, no estado del sistema: no va tras la feature `apply`.
+- **Alternativas:** `sysinfo` (descartado en ADR-014); calcular tasas en el backend (duplicaría la lógica en el simulado y no se podría probar sin Windows); `rfd` para el diálogo (dependencias extra).
+- **Consecuencias:** coste medido ~5,6 ms por muestra (224 procesos; +1 ms con GPU). La primera muestra en frío tarda ~2 s (recursos de versión de todos los ejecutables); ocurre en el hilo de fondo y la vista muestra «Midiendo…». La tabla `core::known` es provisional: la sustituye la base de conocimiento (fase 5), que además comprobará el editor.

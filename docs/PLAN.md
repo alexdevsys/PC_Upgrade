@@ -3,8 +3,8 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 2 cerrada (pendiente de revisión del usuario y de la primera ejecución de la CI) → siguiente: **Fase 3**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 3». Para la fase 3 basta con leer además `ARCHITECTURE.md` §3-§5 y las secciones de procesos, memoria, disco y GPU de `WINDOWS_APIS.md`.
+- **Fase actual:** 3 cerrada (pendiente de revisión del usuario: probar la vista Rendimiento con `--demo` y en real) → siguiente: **Fase 4**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 4». Para la fase 4 basta con leer además `ARCHITECTURE.md` §3-§4 y §10, y `WINDOWS_APIS.md` §11-§12.
 - **Código:** `crates/{core,sys-windows,sys-fake,app}` (ADR-015). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
 - **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
@@ -38,12 +38,13 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ Barrera `apply` sobre la tabla de importaciones del exe, con control positivo y test de CRT estático (ADR-016).
 - No se ha escrito nada fuera del repo: sin persistencia de ajustes todavía (idioma y tema se eligen en cada ejecución; se guardarán en `%LOCALAPPDATA%` cuando exista el diario, fase 6).
 
-### ☐ Fase 3 — Diagnóstico y monitorización
-- ☐ Muestreo de procesos en un hilo de fondo (una llamada al sistema por muestra, no una por proceso).
-- ☐ CPU, RAM (working set / privada / commit), IO de disco, GPU (solo con la vista abierta), red (si hay elevación).
-- ☐ Agrupación por aplicación (árbol de procesos + ejecutable + editor).
-- ☐ Detectores: varios antivirus, overlays, navegador con exceso de procesos/extensiones, servicios pesados, poca RAM libre, disco al 100 %.
-- ☐ Exportar informe (Markdown/JSON) sin datos personales innecesarios.
+### ☑ Fase 3 — Diagnóstico y monitorización
+- ☑ Muestreo en un hilo que solo vive con la vista Rendimiento abierta: una llamada `NtQuerySystemInformation` por muestra + PDH (inglés) + `GetSystemTimes`/`GetIfTable2`. Intervalo 0,5–5 s, «latest wins». Coste medido: ~5,6 ms por muestra con 224 procesos (+1 ms con GPU); la primera, en frío, ~2 s por leer los recursos de versión (ADR-018).
+- ☑ CPU, RAM (conjunto privado / conjunto de trabajo / confirmada, listas en espera/modificada/libre, lecturas de página), E/S por proceso, tiempo activo por disco, GPU por proceso (casilla, apagada por defecto) y red **total** sin admin. Red por proceso: pendiente (necesita ETW elevado, tras la fase 6).
+- ☑ Agrupación por aplicación (`core::group`): carpeta de instalación + árbol de procesos + editor; `svchost` nombrado por sus servicios; componentes de Windows aparte.
+- ☑ Detectores (`core::diagnose`, umbrales en un solo módulo): varios antivirus (WMI SecurityCenter2), overlays y navegadores (tabla provisional `core::known`, se migra a la base de conocimiento en la fase 5), extensiones (solo se cuentan carpetas), servicios pesados (CPU media móvil), poca RAM real (disponible baja **y** paginación), disco al 100 % sostenido.
+- ☑ Informe Markdown/JSON con diálogo nativo «Guardar como»: sin rutas, usuario, nombre del equipo ni PID (test que lo vigila).
+- Sin verificar a mano: el aspecto de la UI (no se pudo controlar el exe portable con computer-use). Exe release: 5,72 MB (+0,4 MB).
 
 ### ☐ Fase 4 — Analizador de discos
 - ☐ Escaneo paralelo con `FindFirstFileExW` (LARGE_FETCH, info básica) **o** `GetFileInformationByHandleEx` por directorio (da también el tamaño en disco): medir ambos (WINDOWS_APIS §12). Sin seguir junctions/symlinks, sin congelar la UI, cancelable, menos hilos en HDD.

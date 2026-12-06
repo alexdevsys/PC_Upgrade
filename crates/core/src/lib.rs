@@ -7,8 +7,12 @@
 #![forbid(unsafe_code)]
 
 mod backend;
+pub mod diagnose;
 mod error;
+pub mod group;
+pub mod known;
 mod mode;
+pub mod perf;
 mod system;
 
 pub use backend::Backend;

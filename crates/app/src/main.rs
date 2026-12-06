@@ -10,6 +10,9 @@
 
 mod app;
 mod i18n;
+mod perf_view;
+mod report;
+mod sampler;
 mod worker;
 
 use eframe::egui;
