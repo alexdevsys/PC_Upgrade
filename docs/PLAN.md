@@ -3,8 +3,10 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 0 cerrada → siguiente: **Fase 1**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 1».
+- **Fase actual:** 1 cerrada → siguiente: **Fase 2**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 2». Para la fase 2 basta con leer además `ARCHITECTURE.md` §2, §3, §9-§12.
+- **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
+- **Puntos marcados [verificar]** en `WINDOWS_APIS.md` y ADR-011: confirmarlos con código en su fase antes de depender de ellos.
 - **Bloqueos:** ninguno.
 
 ## Fases
@@ -17,13 +19,13 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ README (EN/ES), LICENSE (GPL-3.0), `.gitignore` (excluye `legacy_scripts/`).
 - La CI se añade en la fase 2, junto con el primer `Cargo.toml` (evita una CI que falle sin código).
 
-### ☐ Fase 1 — Investigación, arquitectura y revisión de scripts (solo lectura)
-- ☐ `docs/LEGACY_REVIEW.md`: análisis estático (sin ejecutar) de cada elemento de `legacy_scripts/`: qué hace, riesgo, veredicto (aprovechar / adaptar / descartar / obsoleto) y por qué.
-- ☐ `docs/ARCHITECTURE.md`: crates, hilos, flujo de datos UI ↔ núcleo ↔ broker elevado, formato de la base de conocimiento.
-- ☐ Mapa de APIs Windows por función (procesos/IO/GPU/red, servicios SCM, Task Scheduler COM, registro Run/RunOnce/StartupApproved, carpetas de inicio, tipo de disco, puntos de restauración, elevación).
-- ☐ Formato de la base de conocimiento (servicios, procesos, tareas, carpetas limpiables): qué es, riesgo, valor recomendado por perfil, cómo revertir.
-- ☐ Confirmar renderer de la GUI (glow vs wgpu) y crate de i18n → ADR.
-- Investigación: máx. 2 subagentes en Sonnet, preguntas cerradas, ≤15 páginas y ≤1 500 palabras cada uno (ver WORKFLOW).
+### ☑ Fase 1 — Investigación, arquitectura y revisión de scripts (solo lectura)
+- ☑ `docs/LEGACY_REVIEW.md`: análisis estático (sin ejecutar) de los 8 elementos de `legacy_scripts/` y de los ajustes de WinUtil. Reglas derivadas en su §7.
+- ☑ `docs/ARCHITECTURE.md`: workspace, traits, hilos, flujo de datos, acciones/diario, broker, i18n, GUI, dependencias, pruebas.
+- ☑ `docs/WINDOWS_APIS.md`: mapa de APIs por función, con permisos y coste.
+- ☑ `docs/KNOWLEDGE_BASE.md`: formato TOML compilado a `static` (ADR-013).
+- ☑ Renderer (ADR-011: `glow`, medida final en fase 2) e i18n (ADR-010: tablas propias). Además ADR-012 (sentido de la pipe del broker) y ADR-014 (acceso a Windows).
+- Hecha sin subagentes ni búsquedas web: solo se consultaron versiones y features en crates.io (`eframe` 0.38 ya usa `wgpu` por defecto).
 
 ### ☐ Fase 2 — Esqueleto
 - ☐ Workspace Cargo (ver ADR-002) con perfil release optimizado (LTO, `codegen-units=1`, `panic=abort` donde proceda, `strip`).
@@ -31,7 +33,8 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☐ Backend simulado (`fake`) y backend Windows solo lectura detrás de un trait.
 - ☐ Feature `apply` desactivada por defecto; test que verifica que sin ella no hay rutas de escritura.
 - ☐ `scripts/verify.ps1` (fmt, clippy `-D warnings`, tests) + CI en `windows-latest` que ejecuta lo mismo.
-- ☐ Medir línea base: tamaño del exe, RAM en reposo, tiempo de arranque.
+- ☐ Medir línea base: tamaño del exe, RAM en reposo, tiempo de arranque, con las tres variantes de renderer de ADR-011, en un solo script.
+- ☐ Test de la barrera `apply` sobre la tabla de importaciones del exe (ARCHITECTURE §12).
 
 ### ☐ Fase 3 — Diagnóstico y monitorización
 - ☐ Muestreo de procesos en un hilo de fondo (una llamada al sistema por muestra, no una por proceso).
@@ -41,7 +44,7 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☐ Exportar informe (Markdown/JSON) sin datos personales innecesarios.
 
 ### ☐ Fase 4 — Analizador de discos
-- ☐ Escaneo paralelo con `FindFirstFileExW` (LARGE_FETCH, info básica), sin seguir junctions/symlinks, sin congelar la UI, cancelable.
+- ☐ Escaneo paralelo con `FindFirstFileExW` (LARGE_FETCH, info básica) **o** `GetFileInformationByHandleEx` por directorio (da también el tamaño en disco): medir ambos (WINDOWS_APIS §12). Sin seguir junctions/symlinks, sin congelar la UI, cancelable, menos hilos en HDD.
 - ☐ Árbol de tamaños, top N archivos/carpetas, mapa (treemap), tamaño lógico vs en disco.
 - ☐ Categorías detectadas: temporales, cachés de navegadores/apps, instaladores, volcados, Windows.old, etc. Solo **propuestas**.
 - ☐ Tipo de unidad (HDD / SSD SATA / NVMe) y avisos (juegos o bibliotecas pesadas en HDD).

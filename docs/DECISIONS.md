@@ -11,7 +11,7 @@
 - **Alternativas:** C#/.NET (nativo de Windows, pero más pesado y sin SDK instalado); Python/PowerShell (lentos para escanear discos y difíciles de empaquetar ligeros).
 - **Consecuencias:** binario único, sin runtime. Más esfuerzo de desarrollo en las partes COM (Task Scheduler) y ETW.
 
-## ADR-002 — Interfaz: escritorio con egui/eframe · Aceptada, renderer por confirmar en fase 1-2 (2026-12-06)
+## ADR-002 — Interfaz: escritorio con egui/eframe · Aceptada (2026-12-06) · Renderer: ver ADR-011
 - **Contexto:** el usuario quiere una app de escritorio ejecutable como `.exe`, lo más optimizada posible.
 - **Decisión:** `eframe`/`egui` en modo reactivo (solo repinta con eventos o cuando una vista con datos en vivo lo pide, p. ej. 1 Hz). Renderer `glow` (OpenGL) por defecto; se medirá frente a `wgpu` en la fase 2.
 - **Alternativas:** Tauri (WebView2: ~80-150 MB de RAM, pesado para este objetivo); iced (bueno, pero tablas/árboles menos maduros y binario mayor con wgpu); Slint (ligero, pero vistas de árbol limitadas).
@@ -29,7 +29,7 @@
 - **Decisión:** todo cambio es una acción tipada (vista previa → confirmación → aplicar → diario → revertir). Tres modos: `read-only`, `dry-run`, `apply`. El código que escribe en el sistema solo se compila con la feature de Cargo `apply`, **desactivada en desarrollo**. Detalle en `SAFETY.md`.
 - **Consecuencias:** las compilaciones de desarrollo no pueden modificar el sistema aunque haya un fallo. La release activa `apply` explícitamente.
 
-## ADR-005 — Elevación: broker elevado bajo demanda, una vez por ejecución · Aceptada (2026-12-06)
+## ADR-005 — Elevación: broker elevado bajo demanda, una vez por ejecución · Aceptada (2026-12-06) · Refinada por ADR-012 (sentido de la pipe)
 - **Contexto:** el usuario quiere que los permisos de administrador se pidan solo para acciones concretas y, aceptados una vez, no se vuelvan a pedir hasta cerrar el programa.
 - **Decisión:** la app se ejecuta siempre sin elevar (`asInvoker`). La primera vez que una acción confirmada necesita permisos, se lanza el mismo exe en modo broker con `ShellExecuteExW("runas")` → UAC. El broker vive hasta que se cierra la app y se comunica por una *named pipe* con ACL restringida al usuario actual y nombre aleatorio. Verifica que el cliente es su proceso padre, solo acepta **acciones tipadas de una lista cerrada** (nunca comandos o rutas arbitrarias) y termina si el padre muere.
 - **Alternativas:** reiniciar toda la app elevada (pierde estado y deja toda la GUI con privilegios: más superficie de ataque); pedir UAC en cada acción (molesto, contrario a lo pedido).
@@ -41,7 +41,7 @@
 
 ## ADR-007 — Idiomas · Aceptada (2026-12-06)
 - **Decisión:** UI en español e inglés (según el idioma del sistema, cambiable en ajustes). Código y comentarios en inglés. Documentos internos (`docs/`) en español. README en inglés con versión en español.
-- **Pendiente (fase 1):** elegir mecanismo de i18n (crate ligero o tablas propias embebidas).
+- **Pendiente (fase 1):** elegir mecanismo de i18n (crate ligero o tablas propias embebidas). → Resuelto en ADR-010.
 
 ## ADR-008 — `legacy_scripts/` fuera del repositorio · Aceptada (2026-12-06)
 - **Contexto:** contiene scripts y notas personales del usuario y binarios de terceros (RAMMap de Sysinternals, ReduceMemory), cuya licencia no permite redistribuirlos.
@@ -50,3 +50,31 @@
 ## ADR-009 — Identidad pública y forma de trabajar · Aceptada (2026-12-06)
 - **Decisión:** repo `alexdevsys/PC_Upgrade`, rama `main`, commits como `alexdevsys <alexdevsys@users.noreply.github.com>` (no expone el email personal). Fijado antes del primer push para no tener que reescribir el historial.
 - Una sesión por fase, partiendo de PLAN/DECISIONS; verificación agrupada antes de cada push (ver `WORKFLOW.md`).
+
+## ADR-010 — i18n con tablas propias embebidas · Aceptada (2026-12-06)
+- **Contexto:** ADR-007 dejó pendiente el mecanismo. Solo dos idiomas, binario mínimo, cero coste en ejecución.
+- **Decisión:** un `struct Strings` con un campo `&'static str` por texto y dos `static` (`ES`, `EN`) en `app/src/i18n/`. Textos con parámetros como funciones pequeñas. Idioma inicial por `GetUserDefaultUILanguage`. Los textos largos de la base de conocimiento van en la propia base (campos `es`/`en`).
+- **Alternativas:** `rust-i18n` 4.x (YAML → código, cómodo, pero búsquedas por clave de texto: una clave que falta solo se detecta en ejecución, y arrastra dependencias de compilación); `fluent` (potente para plurales y género, pero runtime y parser en el exe: excesivo para dos idiomas).
+- **Consecuencias:** un texto que falta en un idioma es un error de compilación. Añadir un tercer idioma = añadir otro `static` (el compilador señala todo lo que falta). Sin pluralización automática: se resuelve a mano en las pocas funciones que la necesiten.
+
+## ADR-011 — Renderer: `glow` por defecto, decisión final con medidas en la fase 2 · Aceptada (2026-12-06)
+- **Contexto:** ADR-002 dejó el renderer por confirmar. En `eframe` 0.38 la feature por defecto pasó a ser **`wgpu`** (antes era `glow`), así que hay que desactivar las features por defecto para usar `glow`.
+- **Decisión:** `eframe = { default-features = false, features = ["glow", "default_fonts", "accesskit"] }`. En la fase 2 se compilan tres variantes (solo glow, solo wgpu, ambas con fallback en ejecución) y se mide con **un solo script**: tamaño del exe, RAM en reposo, tiempo hasta la primera ventana. Criterio: se queda `glow` salvo que no arranque en algún escenario de prueba (VM sin aceleración 3D, sesión de Escritorio remoto); en ese caso se añade `wgpu` (DX12, con adaptador WARP de software) **solo como fallback**, si su coste es aceptable (orientativo: ≤ +4 MB de exe y ≤ +15 MB de RAM) [verificar si eframe ya hace el fallback automáticamente cuando ambas features están activas].
+- **Alternativas:** `wgpu` por defecto (más robusto con drivers modernos y con fallback de software, pero exe y RAM mayores y arranque más lento por la inicialización del backend).
+- **Consecuencias:** se desactivan también `links`, `clipboard` y `system_fonts` salvo que la UI los necesite (menos código e importaciones; ver la prueba de la barrera `apply` en ARCHITECTURE §12).
+
+## ADR-012 — Broker: la app sin elevar es el servidor de la pipe · Aceptada (2026-12-06) · Refina ADR-005
+- **Contexto:** ADR-005 decía que el broker verifica que el cliente es su padre. Pero un objeto creado por un proceso elevado lleva etiqueta de integridad alta y un proceso de integridad media no puede escribir en él (*no-write-up*).
+- **Decisión:** la app (integridad media) crea la pipe (nombre aleatorio de 128 bits, `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`, DACL del usuario actual) y lanza el broker con el nombre y su PID. Verificación mutua: la app comprueba `GetNamedPipeClientProcessId` = PID del broker que acaba de lanzar; el broker comprueba `GetNamedPipeServerProcessId` = PID del padre y que la imagen del padre es su mismo exe. `FILE_FLAG_FIRST_PIPE_INSTANCE` impide que otro proceso se adelante creando una pipe con el mismo nombre. Detalle en ARCHITECTURE §7.
+- **Consecuencias:** el resto de ADR-005 sigue igual (un UAC por ejecución, lista cerrada de acciones, el broker muere con el padre). Se revisa en la fase 8.
+
+## ADR-013 — Base de conocimiento en TOML compilada a datos `static` · Aceptada (2026-12-06)
+- **Contexto:** la base debe ir dentro del exe (ADR-006), ser fácil de revisar y de ampliar por otras personas y no costar nada en ejecución.
+- **Decisión:** archivos `crates/knowledge/data/*.toml`; `build.rs` los valida (campos obligatorios, ambos idiomas, ids únicos, al menos una fuente) y genera arrays `static` ordenados. `toml` solo como build-dependency. Formato en `KNOWLEDGE_BASE.md`.
+- **Alternativas:** JSON/RON embebido y parseado al arrancar (parser en el exe y coste de arranque); escribir los datos directamente en Rust (sin dependencias, pero mucho más incómodo de revisar y contribuir).
+- **Consecuencias:** errores de contenido = errores de compilación. Las entradas de procesos pueden exigir editor (`match.publisher`) para que un ejecutable con nombre suplantado no herede una ficha de confianza.
+
+## ADR-014 — Acceso a Windows: crate `windows` y fuentes de datos directas · Aceptada (2026-12-06)
+- **Decisión:** solo el crate `windows` (con los módulos justos) en `sys-windows`, también para COM (Task Scheduler, `IFileOperation`, DXGI, WMI puntual). Procesos con **una** llamada `NtQuerySystemInformation(SystemProcessInformation)` por muestra; contadores del sistema (memoria por listas, disco activo, GPU) con PDH usando nombres en inglés (`PdhAddEnglishCounterW`); WMI solo donde no hay alternativa (SecurityCenter2, restauración del sistema). Mapa completo en `WINDOWS_APIS.md`.
+- **Alternativas:** `sysinfo` (cómodo, pero más llamadas por proceso y menos datos de los que necesitamos); `windows-sys` (más ligero de compilar, pero sin COM: obligaría a mezclar los dos crates); crate `wmi` (serde y más código para 2-3 consultas).
+- **Consecuencias:** más código propio en `sys-windows`, a cambio de menos llamadas al sistema y menos dependencias. `NtQuerySystemInformation` es API semi-documentada pero estable desde hace décadas; si fallara se cae a ToolHelp + consultas por proceso.

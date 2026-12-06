@@ -28,6 +28,7 @@ Principio: **la app observa por defecto y solo cambia algo cuando el usuario lo 
 - La app **nunca borra por su cuenta**. Propone candidatos (temporales, cachés…) con tamaño y motivo.
 - Por defecto se envía a la Papelera. El borrado permanente es una opción explícita con aviso de que no se puede deshacer.
 - Lista de rutas protegidas que nunca se proponen (sistema, perfil del usuario fuera de cachés conocidas, carpetas de otros usuarios, etc.).
+- Solo se borra **contenido**: nunca se borra ni se recrea la carpeta raíz, y nunca se cambian propietarios ni permisos (ACL). Origen: `LEGACY_REVIEW.md` §7.
 
 ## 5. Elevación (ver ADR-005)
 - La app nunca arranca elevada. El broker elevado solo ejecuta acciones tipadas de una lista cerrada, valida cada parámetro y solo habla con su proceso padre por una pipe con ACL del usuario actual.
