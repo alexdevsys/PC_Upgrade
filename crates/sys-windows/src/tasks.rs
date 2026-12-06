@@ -4,7 +4,7 @@
 
 use pcu_core::SysError;
 use pcu_core::inventory::{Listing, ScheduledTask, TaskState, TriggerKind};
-use windows::Win32::Foundation::{E_ACCESSDENIED, VARIANT_BOOL};
+use windows::Win32::Foundation::{E_ACCESSDENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, VARIANT_BOOL};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::TaskScheduler::{
     IExecAction, IRegisteredTask, ITaskFolder, ITaskService, TASK_ACTION_EXEC, TASK_ACTION_TYPE, TASK_ENUM_HIDDEN,
@@ -24,7 +24,7 @@ fn text(b: &BSTR) -> String {
     String::from_utf16_lossy(b)
 }
 
-fn com_err(e: &windows::core::Error, context: &'static str) -> SysError {
+pub(crate) fn com_err(e: &windows::core::Error, context: &'static str) -> SysError {
     if e.code() == E_ACCESSDENIED {
         SysError::AccessDenied
     } else {
@@ -49,6 +49,50 @@ pub(crate) fn scheduled_tasks() -> Result<Listing<ScheduledTask>, SysError> {
     walk(&root, 0, &mut list);
     list.items.sort_by_key(|t| t.path.to_lowercase());
     Ok(list)
+}
+
+/// The Task Scheduler root folder with the COM apartment it lives in.
+/// Fields drop in order: the folder is released before COM is uninitialised.
+pub(crate) struct TaskRoot {
+    pub(crate) root: ITaskFolder,
+    _com: ComApartment,
+}
+
+pub(crate) fn connect() -> Result<TaskRoot, SysError> {
+    let com = ComApartment::init();
+    if !com.is_ok() {
+        return Err(SysError::Other { code: 0, context: "CoInitializeEx" });
+    }
+    // SAFETY: COM is initialised; interfaces are released by Drop.
+    let service: ITaskService = unsafe { CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER) }
+        .map_err(|e| com_err(&e, "TaskScheduler"))?;
+    let empty = VARIANT::default();
+    // SAFETY: empty VARIANTs = local machine, current user.
+    unsafe { service.Connect(&empty, &empty, &empty, &empty) }.map_err(|e| com_err(&e, "ITaskService::Connect"))?;
+    // SAFETY: valid, connected service.
+    let root = unsafe { service.GetFolder(&BSTR::from("\\")) }.map_err(|e| com_err(&e, "GetFolder"))?;
+    Ok(TaskRoot { root, _com: com })
+}
+
+impl TaskRoot {
+    pub(crate) fn task(&self, path: &str) -> Result<IRegisteredTask, SysError> {
+        // SAFETY: valid folder; the path is passed as an owned BSTR.
+        unsafe { self.root.GetTask(&BSTR::from(path)) }.map_err(|e| {
+            if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() || e.code() == ERROR_PATH_NOT_FOUND.to_hresult() {
+                SysError::NotFound
+            } else {
+                com_err(&e, "ITaskFolder::GetTask")
+            }
+        })
+    }
+}
+
+/// Whether one task is enabled (preview and prior state of an action).
+pub(crate) fn task_enabled(path: &str) -> Result<bool, SysError> {
+    let root = connect()?;
+    let task = root.task(path)?;
+    // SAFETY: getter on a valid registered task.
+    unsafe { task.Enabled() }.map(|b| b.as_bool()).map_err(|e| com_err(&e, "IRegisteredTask::Enabled"))
 }
 
 fn walk(folder: &ITaskFolder, depth: u32, list: &mut Listing<ScheduledTask>) {

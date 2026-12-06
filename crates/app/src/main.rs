@@ -4,11 +4,15 @@
 //! - `--demo`            use the simulated backend instead of this computer.
 //! - `--renderer=NAME`   `glow` or `wgpu`, only in builds that contain both.
 //! - `--lang=es|en`      override the Windows UI language.
+//!
+//! Builds with `apply` also have the internal broker mode (ADR-005):
+//! `--broker <pipe> <parent pid>`, started by the app itself through UAC.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
 mod app;
+mod changes_view;
 mod disk_view;
 mod i18n;
 mod inventory_view;
@@ -18,9 +22,14 @@ mod sampler;
 mod worker;
 
 use eframe::egui;
+use std::path::PathBuf;
+use std::sync::Arc;
+
 use pcu_core::Backend;
+use pcu_core::journal::Journal;
 
 use crate::app::PcUpgradeApp;
+use crate::changes_view::Executor;
 use crate::i18n::Lang;
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -50,15 +59,51 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Args {
     out
 }
 
+/// `%LOCALAPPDATA%\PC_Upgrade\journal` (ARCHITECTURE §8). Only created on the first applied change.
+fn journal_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from).join("PC_Upgrade").join("journal")
+}
+
+/// The real applier exists only in builds with `apply` (SAFETY §2).
+fn real_applier() -> Option<Arc<dyn pcu_core::batch::Applier>> {
+    #[cfg(feature = "apply")]
+    {
+        Some(Arc::new(pcu_sys_windows::apply::ElevationRouter::new()))
+    }
+    #[cfg(not(feature = "apply"))]
+    {
+        None
+    }
+}
+
+/// `--broker <pipe> <pid>`: the elevated helper. Never shows a window.
+#[cfg(feature = "apply")]
+fn broker_mode(argv: &[String]) -> Option<i32> {
+    match argv {
+        [flag, pipe, pid] if flag == "--broker" => Some(pcu_sys_windows::apply::run_broker(pipe, pid)),
+        [flag, ..] if flag == "--broker" => Some(2),
+        _ => None,
+    }
+}
+
 fn main() -> eframe::Result {
+    #[cfg(feature = "apply")]
+    {
+        let argv: Vec<String> = std::env::args().skip(1).collect();
+        if let Some(code) = broker_mode(&argv) {
+            std::process::exit(code);
+        }
+    }
     let args = parse_args(std::env::args().skip(1));
-    let backend: Backend = if args.demo {
-        pcu_sys_fake::backend(pcu_sys_fake::Scenario::gaming_desktop())
+    let (backend, exec) = if args.demo {
+        // The demo applies changes to its simulated state; nothing is written to disk.
+        let (backend, fake) = pcu_sys_fake::backend_with_applier(pcu_sys_fake::Scenario::gaming_desktop());
+        (backend, Executor { applier: Some(fake), journal: Journal::in_memory() })
     } else {
-        pcu_sys_windows::backend()
+        (pcu_sys_windows::backend(), Executor { applier: real_applier(), journal: Journal::in_dir(journal_dir()) })
     };
     let lang = args.lang.unwrap_or_else(|| Lang::from_system(backend.system.ui_language()));
-    run(&args, &backend, lang)
+    run(&args, &backend, &exec, lang)
 }
 
 fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
@@ -73,35 +118,34 @@ fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     }
 }
 
-fn launch(backend: &Backend, lang: Lang, renderer: eframe::Renderer) -> eframe::Result {
+fn launch(backend: &Backend, exec: &Executor, lang: Lang, renderer: eframe::Renderer) -> eframe::Result {
     let backend = backend.clone();
+    let exec = exec.clone();
     eframe::run_native(
         "PC_Upgrade",
         native_options(renderer),
-        Box::new(move |cc| {
-            Ok(Box::new(PcUpgradeApp::new(&cc.egui_ctx, backend, lang, pcu_sys_windows::APPLY_COMPILED)))
-        }),
+        Box::new(move |cc| Ok(Box::new(PcUpgradeApp::new(&cc.egui_ctx, backend, exec, lang)))),
     )
 }
 
 /// Single renderer: eframe picks the only one compiled in.
 #[cfg(not(all(feature = "renderer-glow", feature = "renderer-wgpu")))]
-fn run(_args: &Args, backend: &Backend, lang: Lang) -> eframe::Result {
-    launch(backend, lang, eframe::Renderer::default())
+fn run(_args: &Args, backend: &Backend, exec: &Executor, lang: Lang) -> eframe::Result {
+    launch(backend, exec, lang, eframe::Renderer::default())
 }
 
 /// Both renderers (ADR-011): eframe has no automatic fallback (with both
 /// features it simply defaults to wgpu), so glow is tried first and wgpu is
 /// used only if the OpenGL context cannot be created.
 #[cfg(all(feature = "renderer-glow", feature = "renderer-wgpu"))]
-fn run(args: &Args, backend: &Backend, lang: Lang) -> eframe::Result {
+fn run(args: &Args, backend: &Backend, exec: &Executor, lang: Lang) -> eframe::Result {
     if args.renderer.as_deref() == Some("wgpu") {
-        return launch(backend, lang, eframe::Renderer::Wgpu);
+        return launch(backend, exec, lang, eframe::Renderer::Wgpu);
     }
-    match launch(backend, lang, eframe::Renderer::Glow) {
+    match launch(backend, exec, lang, eframe::Renderer::Glow) {
         Err(e @ (eframe::Error::Glutin(_) | eframe::Error::NoGlutinConfigs(..) | eframe::Error::OpenGL(_))) => {
             eprintln!("glow renderer unavailable ({e}); falling back to wgpu");
-            launch(backend, lang, eframe::Renderer::Wgpu)
+            launch(backend, exec, lang, eframe::Renderer::Wgpu)
         }
         other => other,
     }

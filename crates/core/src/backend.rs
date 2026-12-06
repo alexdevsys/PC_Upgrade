@@ -2,6 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::SystemInfoSource;
+use crate::batch::StateReader;
 use crate::diagnose::DiagnosticsSource;
 use crate::disk::{DirLister, VolumeSource};
 use crate::inventory::InventorySource;
@@ -10,8 +11,8 @@ use crate::perf::PerfSource;
 /// The set of read-only data sources chosen at start-up (real or simulated).
 ///
 /// One field per domain so each view depends only on what it uses
-/// (ARCHITECTURE §3). New domains (`Applier`...) are added here in their
-/// phase. Write access (`Applier`) is never part of this struct.
+/// (ARCHITECTURE §3). Write access ([`crate::batch::Applier`]) is never part
+/// of this struct: `actions` only reads the state an action would change.
 #[derive(Clone)]
 pub struct Backend {
     /// Short label for the UI and logs: "windows" or "demo".
@@ -22,6 +23,7 @@ pub struct Backend {
     pub volumes: Arc<dyn VolumeSource>,
     pub dirs: Arc<dyn DirLister>,
     pub inventory: Arc<dyn InventorySource>,
+    pub actions: Arc<dyn StateReader>,
 }
 
 impl fmt::Debug for Backend {

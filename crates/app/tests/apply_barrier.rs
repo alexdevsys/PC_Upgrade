@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 #[cfg(not(feature = "apply"))]
 const BLACKLIST: &[&str] = &[
     // Registry writes
+    "RegCreateKeyExW",
+    "RegCreateKeyW",
     "RegSetValueExW",
     "RegSetValueExA",
     "RegSetKeyValueW",
@@ -56,6 +58,7 @@ const BLACKLIST: &[&str] = &[
     "EmptyWorkingSet",
     // Named-pipe server (elevated broker channel, phase 6)
     "CreateNamedPipeW",
+    "ConnectNamedPipe",
 ];
 
 #[cfg(not(feature = "apply"))]

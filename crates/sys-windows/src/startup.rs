@@ -244,6 +244,59 @@ fn winlogon(list: &mut Listing<StartupItem>) {
     }
 }
 
+/// Root and `StartupApproved` sub-key that hold the enabled state of entries
+/// in `location`. `None` for display-only locations (never edited).
+pub(crate) fn approved_key(location: StartupLocation) -> Option<(HKEY, String)> {
+    let (root, sub) = match location {
+        StartupLocation::UserRun { once: false } => (HKEY_CURRENT_USER, "Run"),
+        StartupLocation::MachineRun { once: false, wow64: false } => (HKEY_LOCAL_MACHINE, "Run"),
+        StartupLocation::MachineRun { once: false, wow64: true } => (HKEY_LOCAL_MACHINE, "Run32"),
+        StartupLocation::UserFolder => (HKEY_CURRENT_USER, "StartupFolder"),
+        StartupLocation::CommonFolder => (HKEY_LOCAL_MACHINE, "StartupFolder"),
+        _ => return None,
+    };
+    Some((root, format!(r"{APPROVED}\{sub}")))
+}
+
+/// Whether the entry `name` exists in `location` (registry value or file).
+fn entry_exists(location: StartupLocation, name: &str) -> Result<bool, SysError> {
+    let (root, path, view) = match location {
+        StartupLocation::UserRun { once: false } => (HKEY_CURRENT_USER, RUN, KEY_WOW64_64KEY),
+        StartupLocation::MachineRun { once: false, wow64 } => {
+            (HKEY_LOCAL_MACHINE, RUN, if wow64 { KEY_WOW64_32KEY } else { KEY_WOW64_64KEY })
+        }
+        StartupLocation::UserFolder | StartupLocation::CommonFolder => {
+            let id = if location == StartupLocation::UserFolder { FOLDERID_Startup } else { FOLDERID_CommonStartup };
+            let dir = known_folder(&id).ok_or(SysError::NotFound)?;
+            // Only a plain file name inside the folder (validated by the action as well).
+            if name.contains(['\\', '/']) || name == ".." {
+                return Err(SysError::Invalid("startup entry name"));
+            }
+            return Ok(dir.join(name).is_file());
+        }
+        _ => return Err(SysError::Unsupported),
+    };
+    match values(root, path, view) {
+        Ok(vals) => Ok(vals.iter().any(|v| v.name.eq_ignore_ascii_case(name))),
+        Err(SysError::NotFound) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// Enabled state of one editable startup entry, as Task Manager shows it.
+pub(crate) fn entry_enabled(location: StartupLocation, name: &str) -> Result<bool, SysError> {
+    let (root, key) = approved_key(location).ok_or(SysError::Unsupported)?;
+    if !entry_exists(location, name)? {
+        return Err(SysError::NotFound);
+    }
+    let data = match values(root, &key, KEY_WOW64_64KEY) {
+        Ok(vals) => vals.into_iter().find(|v| v.name.eq_ignore_ascii_case(name)).map(|v| v.data),
+        Err(SysError::NotFound) => None,
+        Err(e) => return Err(e),
+    };
+    Ok(startup_approved_state(data.as_deref()) == pcu_core::inventory::StartupState::Enabled)
+}
+
 fn known_folder(id: &GUID) -> Option<PathBuf> {
     // SAFETY: valid GUID; the returned buffer is freed with CoTaskMemFree below.
     let p = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) }.ok()?;

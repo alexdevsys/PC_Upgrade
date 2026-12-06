@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use crate::SysError;
 
 /// Where a startup entry is registered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StartupLocation {
     /// `...\CurrentVersion\Run` (or `RunOnce`) of the current user.
     UserRun { once: bool },

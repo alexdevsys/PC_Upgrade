@@ -135,7 +135,7 @@ static ES: InvStrings = InvStrings {
     per_user_note: "Servicio por usuario: Windows crea una copia por sesión a partir de una plantilla.",
     config_denied: "Su configuración solo se puede leer como administrador.",
     startup_tasks_note: "Además, hay tareas programadas que se ejecutan al arrancar o al iniciar sesión (pestaña «Tareas programadas»):",
-    read_only_note: "Solo lectura: esta pantalla no cambia nada.",
+    read_only_note: "Esta pantalla no cambia nada: los cambios se preparan aquí y se aplican desde Cambios.",
 };
 
 static EN: InvStrings = InvStrings {
@@ -200,7 +200,7 @@ static EN: InvStrings = InvStrings {
     per_user_note: "Per-user service: Windows creates one copy per session from a template.",
     config_denied: "Its configuration can only be read as administrator.",
     startup_tasks_note: "Scheduled tasks that also run at boot or sign-in (\"Scheduled tasks\" tab):",
-    read_only_note: "Read-only: this screen changes nothing.",
+    read_only_note: "This screen changes nothing: changes are prepared here and applied from Changes.",
 };
 
 impl Lang {

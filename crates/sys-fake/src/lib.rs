@@ -3,19 +3,25 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+mod apply;
 mod disk;
 mod inventory;
+
+pub use apply::{BALANCED, FakeState, HIGH_PERFORMANCE, POWER_SAVER};
 
 pub use inventory::FakeInventory;
 
 pub use disk::{FakeDisks, FakeItem};
 
+use pcu_core::action::{Action, State};
+use pcu_core::batch::{Applier, StateReader};
 use pcu_core::diagnose::{AntivirusProduct, BrowserExtensions, DiagnosticsSource};
 use pcu_core::disk::{DirEntry, DirLister, Volume, VolumeSource};
 use pcu_core::inventory::{InventorySource, Listing, ScheduledTask, ServiceInfo, StartupItem};
+use pcu_core::journal::RestorePoint;
 use pcu_core::perf::{
     DiskActivity, GpuProcess, ImageInfo, MemoryStatus, PerfOptions, PerfProbe, PerfSource, RawProcess, RawSnapshot,
     ServiceProcess, SystemCounters,
@@ -307,12 +313,14 @@ impl Scenario {
     }
 }
 
-/// In-memory implementation of every read-only source.
+/// In-memory implementation of every source, plus simulated writes.
 #[derive(Debug)]
 pub struct FakeSystem {
     scenario: Arc<Scenario>,
     fail_with: Option<SysError>,
     fs: disk::FakeFs,
+    /// What actions change (inventory, known registry values, power plan).
+    state: Mutex<FakeState>,
 }
 
 impl FakeSystem {
@@ -327,7 +335,13 @@ impl FakeSystem {
 
     fn build(scenario: Scenario, fail_with: Option<SysError>) -> Self {
         let fs = disk::FakeFs::new(&scenario.disks);
-        Self { scenario: Arc::new(scenario), fail_with, fs }
+        let state = Mutex::new(FakeState::new(scenario.inventory.clone()));
+        Self { scenario: Arc::new(scenario), fail_with, fs, state }
+    }
+
+    /// The mutable simulated state (for tests and assertions).
+    pub fn state(&self) -> MutexGuard<'_, FakeState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn check(&self) -> Result<(), SysError> {
@@ -338,17 +352,40 @@ impl FakeSystem {
 impl InventorySource for FakeSystem {
     fn startup_items(&self) -> Result<Listing<StartupItem>, SysError> {
         self.check()?;
-        Ok(self.scenario.inventory.startup.clone())
+        Ok(self.state().inventory.startup.clone())
     }
 
     fn scheduled_tasks(&self) -> Result<Listing<ScheduledTask>, SysError> {
         self.check()?;
-        Ok(self.scenario.inventory.tasks.clone())
+        Ok(self.state().inventory.tasks.clone())
     }
 
     fn services(&self) -> Result<Listing<ServiceInfo>, SysError> {
         self.check()?;
-        Ok(self.scenario.inventory.services.clone())
+        Ok(self.state().inventory.services.clone())
+    }
+}
+
+impl StateReader for FakeSystem {
+    fn read_state(&self, action: &Action) -> Result<State, SysError> {
+        self.check()?;
+        self.state().read(action)
+    }
+}
+
+impl Applier for FakeSystem {
+    fn write_state(&self, action: &Action, state: &State) -> Result<(), SysError> {
+        self.check()?;
+        self.state().write(action, state)
+    }
+
+    fn create_restore_point(&self, _description: &str) -> Result<RestorePoint, SysError> {
+        self.check()?;
+        Ok(self.state().restore_point())
+    }
+
+    fn elevated(&self) -> bool {
+        self.state().elevated
     }
 }
 
@@ -537,16 +574,24 @@ impl PerfProbe for FakeProbe {
 
 /// Builds a complete [`Backend`] from a scenario.
 pub fn backend(scenario: Scenario) -> Backend {
+    backend_with_applier(scenario).0
+}
+
+/// A [`Backend`] plus the [`Applier`] that writes to the same simulated state
+/// (the demo applies changes in memory, never to the real system).
+pub fn backend_with_applier(scenario: Scenario) -> (Backend, Arc<FakeSystem>) {
     let fake = Arc::new(FakeSystem::new(scenario));
-    Backend {
+    let backend = Backend {
         name: "demo",
         system: fake.clone(),
         perf: fake.clone(),
         diagnostics: fake.clone(),
         volumes: fake.clone(),
         dirs: fake.clone(),
-        inventory: fake,
-    }
+        inventory: fake.clone(),
+        actions: fake.clone(),
+    };
+    (backend, fake)
 }
 
 #[cfg(test)]

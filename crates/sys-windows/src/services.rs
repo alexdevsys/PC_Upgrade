@@ -5,7 +5,7 @@
 use pcu_core::SysError;
 use pcu_core::inventory::{Listing, ServiceInfo, ServiceState, StartKind, fill_dependents};
 use pcu_core::perf::ServiceProcess;
-use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SERVICE_DOES_NOT_EXIST};
 use windows::Win32::System::Services::{
     CloseServiceHandle, ENUM_SERVICE_STATE, ENUM_SERVICE_STATUS_PROCESSW, EnumServicesStatusExW, OpenSCManagerW,
     OpenServiceW, QUERY_SERVICE_CONFIGW, QueryServiceConfig2W, QueryServiceConfigW, SC_ENUM_PROCESS_INFO, SC_HANDLE,
@@ -21,7 +21,7 @@ use windows::core::{PCWSTR, PWSTR};
 const USER_SERVICE_BITS: u32 = 0x40 | 0x80;
 
 /// Owns an SCM or service handle.
-struct Handle(SC_HANDLE);
+pub(crate) struct Handle(pub(crate) SC_HANDLE);
 
 impl Drop for Handle {
     fn drop(&mut self) {
@@ -145,6 +145,8 @@ fn read_config(scm: &Handle, info: &mut ServiceInfo) -> Result<(), SysError> {
     let svc = unsafe { OpenServiceW(scm.0, PCWSTR(name.as_ptr()), SERVICE_QUERY_CONFIG) }.map(Handle).map_err(|e| {
         if e.code() == ERROR_ACCESS_DENIED.to_hresult() {
             SysError::AccessDenied
+        } else if e.code() == ERROR_SERVICE_DOES_NOT_EXIST.to_hresult() {
+            SysError::NotFound
         } else {
             SysError::Other { code: i64::from(e.code().0), context: "OpenServiceW" }
         }
@@ -177,6 +179,27 @@ fn read_config(scm: &Handle, info: &mut ServiceInfo) -> Result<(), SysError> {
     });
     info.description = description(&svc);
     Ok(())
+}
+
+/// Start type of one service (preview and prior state of an action).
+pub(crate) fn service_start(name: &str) -> Result<StartKind, SysError> {
+    let scm = open_scm()?;
+    let mut info = ServiceInfo {
+        name: name.to_owned(),
+        display_name: String::new(),
+        description: String::new(),
+        start: None,
+        state: ServiceState::Stopped,
+        pid: 0,
+        binary_path: String::new(),
+        account: String::new(),
+        dependencies: Vec::new(),
+        dependents: Vec::new(),
+        per_user: false,
+        config_denied: false,
+    };
+    read_config(&scm, &mut info)?;
+    info.start.ok_or(SysError::NotFound)
 }
 
 /// `QueryServiceConfig2W` for small fixed-layout records. The returned copy

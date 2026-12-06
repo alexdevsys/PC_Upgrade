@@ -7,7 +7,7 @@ pub static EN: Strings = Strings {
     nav_startup: "Startup & tasks",
     nav_services: "Services",
     nav_optimize: "Optimize",
-    nav_history: "History",
+    nav_history: "Changes",
     nav_settings: "Settings",
 
     mode_read_only: "Read-only",

@@ -10,6 +10,8 @@ pub enum SysError {
     NotFound,
     Unsupported,
     Cancelled,
+    /// A request was refused before touching the system (malformed or not allowed).
+    Invalid(&'static str),
     /// Any other Win32/NTSTATUS/HRESULT code, plus a short context string.
     Other {
         code: i64,
@@ -24,6 +26,7 @@ impl fmt::Display for SysError {
             Self::NotFound => f.write_str("not found"),
             Self::Unsupported => f.write_str("not supported"),
             Self::Cancelled => f.write_str("cancelled"),
+            Self::Invalid(why) => write!(f, "invalid request: {why}"),
             Self::Other { code, context } => write!(f, "{context} (code {code:#x})"),
         }
     }

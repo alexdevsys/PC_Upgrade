@@ -12,9 +12,16 @@ publish.workspace = true
 name = "pcu_sys_windows"
 
 [features]
-# Write paths (registry, services, tasks, files) and the elevated broker.
-# Off in every development build (SAFETY §2). Nothing is gated yet: phase 6.
-apply = []
+# Write paths (registry, services, tasks, power, restore points) and the
+# elevated broker. Off in every development build (SAFETY §2). The extra
+# `windows` modules are only compiled in with it.
+apply = [
+    "windows/Win32_Security_Authorization",
+    "windows/Win32_Security_Cryptography",
+    "windows/Win32_System_Pipes",
+    "windows/Win32_System_Restore",
+    "windows/Win32_UI_WindowsAndMessaging",
+]
 
 [dependencies]
 pcu-core.workspace = true

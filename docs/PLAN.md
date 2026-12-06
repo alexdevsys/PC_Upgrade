@@ -3,8 +3,8 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 5 cerrada (pendiente de revisión del usuario: probar las vistas Inicio y Servicios con `--demo` y en real) → siguiente: **Fase 6**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 6». Para la fase 6 basta con leer además `SAFETY.md`, `ARCHITECTURE.md` §6-§8 y `WINDOWS_APIS.md` §13-§17.
+- **Fase actual:** 6 cerrada (pendiente de revisión del usuario: probar la sección Cambios con `--demo`: preparar cambios en Inicio/Servicios, simular, aplicar, revertir) → siguiente: **Fase 7**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 7». Para la fase 7 basta con leer además ADR-020/021, `KNOWLEDGE_BASE.md`, `LEGACY_REVIEW.md` §7 y `WINDOWS_APIS.md` §13, §16-§17.
 - **Código:** `crates/{core,knowledge,sys-windows,sys-fake,app}` (ADR-015, ADR-020). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
 - **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
@@ -65,11 +65,17 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - Sin verificar a mano: el aspecto de las vistas (computer-use no puede abrir el exe portable) y las URL de las fuentes (escritas sin comprobarlas en la web; revisar antes de la release). Exe release: 6,48 MB (+0,52 MB).
 
 
-### ☐ Fase 6 — Motor de acciones, diario, deshacer y elevación
-- ☐ Acciones tipadas con vista previa, estado anterior, aplicar y revertir (ver SAFETY).
-- ☐ Diario en `%LOCALAPPDATA%\PC_Upgrade\journal\` y punto de restauración antes de cada lote.
-- ☐ Broker elevado (ADR-005): se pide UAC una vez por ejecución, solo al primer uso.
-- ☐ Todo probado contra el backend simulado y carpetas temporales. Ningún cambio real.
+### ☑ Fase 6 — Motor de acciones, diario, deshacer y elevación
+- ☑ `core::action` (ADR-021): `enum Action` cerrado (tipo de inicio de servicio, tarea activada, entrada de inicio activada, valor DWORD de la lista cerrada `KnownKey`, plan de energía) con riesgo, reversibilidad, necesidad de admin y validación de cada campo. El backend solo lee y escribe el `State` del sujeto: aplicar = leer estado anterior + escribir destino; revertir = volver a escribir el anterior.
+- ☑ `core::batch`: vista previa (`StateReader`, en todo `Backend`, también sin `apply`), lote validado de antemano, punto de restauración primero (si falla, no se aplica nada), parada en el primer fallo, «sin cambios» si ya estaba así. Revertir solo reescribe si el sujeto sigue como lo dejó la acción; si cambió después, se deja y se informa.
+- ☑ `core::journal`: JSON Lines mensual en `%LOCALAPPDATA%\PC_Upgrade\journal\`, intención antes y resultado después (detecta lotes interrumpidos), líneas corruptas ignoradas y contadas. La carpeta solo se crea al aplicar; la demo usa un diario en memoria.
+- ☑ `core::broker`: protocolo con longitud prefijada + JSON, saludo con versión, solo `Request` cerrado; el broker valida cada acción y **rechaza las que no necesitan admin**. Probado de extremo a extremo con tuberías anónimas.
+- ☑ `sys-fake`: escritura en memoria; Inicio y Servicios reflejan lo aplicado. `sys-windows`: lectura de estado real (siempre) y, solo con `apply`, escrituras (`ChangeServiceConfig*W`, `put_Enabled`, `StartupApproved`, `RegSetValueExW`/`RegDeleteValueW`, `PowerSetActiveScheme`, `SRSetRestorePointW`) y broker (pipe con DACL del usuario, `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`, PID cruzados, imagen del padre, `SECURITY_IDENTIFICATION`, muerte con el padre). `ElevationRouter`: lo que no necesita admin se aplica sin elevar; lo demás va al broker, que se lanza con UAC la primera vez.
+- ☑ App: sección **Cambios** (antes «Historial»): selector de modo, cambios pendientes con «ahora → después», riesgo y escudo de admin, punto de restauración (marcado por defecto), confirmación con casilla extra si hay riesgo alto, resultado por paso, «Revertir lo aplicado» e historial con revertir por cambio o por lote. Botones «Preparar cambio» en el detalle de Inicio y Servicios (no en modo solo lectura). Insignia «Administrador» cuando hay sesión elevada. `--broker` solo existe con `apply`.
+- ☑ Barrera `apply`: añadidas `RegCreateKeyExW`, `RegCreateKeyW` y `ConnectNamedPipe` a la lista negra; sigue en verde.
+- ☐ Sin probar contra el sistema real (por diseño): escrituras, UAC, broker y punto de restauración. Se prueban en la fase 8 con permiso explícito. Puntos [verificar] en ADR-021.
+- ☐ `RecycleFiles` (Papelera, `IFileOperation`) y el resto de acciones de limpieza pasan a la fase 7, con `cleanup.toml`.
+- Sin verificar a mano: el aspecto de la sección Cambios y de los botones. Exe release: 6,84 MB (+0,36 MB, `serde_json`); con `apply`: 6,98 MB.
 
 ### ☐ Fase 7 — Perfiles y optimizaciones
 - ☐ Perfiles Conservador / Equilibrado / Agresivo-Gaming construidos con acciones; cada una con impacto, riesgo y reversibilidad.

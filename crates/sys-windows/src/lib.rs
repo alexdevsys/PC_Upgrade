@@ -1,12 +1,14 @@
 //! Real Windows backend (ADR-014).
 //!
 //! Everything compiled without the `apply` feature is **read-only**: it only
-//! queries the system. Write paths will live in `#[cfg(feature = "apply")]`
-//! modules from phase 6 on, and the import-table test in the `app` crate fails
+//! queries the system. Write paths and the elevated broker live in the
+//! `#[cfg(feature = "apply")]` module `apply` (phase 6), and the import-table test in the `app` crate fails
 //! if a build without `apply` imports a blacklisted write API (ARCHITECTURE §12).
 
 #![cfg(windows)]
 
+#[cfg(feature = "apply")]
+pub mod apply;
 mod com;
 mod diagnostics;
 mod dialog;
@@ -18,6 +20,7 @@ mod process;
 mod registry;
 mod services;
 mod startup;
+mod state;
 mod system;
 mod tasks;
 mod volumes;
@@ -31,6 +34,7 @@ pub use dialog::save_file_dialog;
 pub use dirscan::{FindLister, HandleLister};
 pub use inventory::WindowsInventory;
 pub use perf::WindowsPerf;
+pub use state::WindowsActionState;
 pub use system::WindowsSystem;
 pub use volumes::WindowsVolumes;
 
@@ -44,6 +48,7 @@ pub fn backend() -> Backend {
         volumes: Arc::new(WindowsVolumes),
         dirs: Arc::new(HandleLister),
         inventory: Arc::new(WindowsInventory),
+        actions: Arc::new(WindowsActionState),
     }
 }
 

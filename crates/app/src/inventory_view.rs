@@ -1,14 +1,18 @@
 //! Startup and Services sections (PLAN phase 5): read-only inventories joined
 //! with the knowledge base. Each list is read once, on a worker thread, the
 //! first time its section is shown; the profile selector only changes the
-//! recommendations displayed (nothing is applied in this phase).
+//! recommendations displayed. In dry-run and apply modes the detail panel
+//! offers to queue a change (phase 6); nothing is applied from here.
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Ui, vec2};
+use pcu_core::action::{Action, ServiceStart};
 use pcu_core::inventory::{
     Listing, ScheduledTask, ServiceInfo, ServiceState, StartKind, StartupItem, StartupState, TaskState,
 };
 use pcu_core::kb::{Advice, Entry, MachineFacts, Profile, Risk};
-use pcu_core::{Backend, ChassisKind, SysError, SystemInfo};
+use pcu_core::{Backend, ChassisKind, Mode, SysError, SystemInfo};
+
+use crate::changes_view::ChangeQueue;
 
 use crate::disk_view::{cell, cell_rich, header};
 use crate::i18n::{
@@ -136,6 +140,13 @@ impl InventoryView {
         }
     }
 
+    /// Forgets the lists so they are read again (after changes were applied).
+    pub fn invalidate(&mut self) {
+        self.startup = None;
+        self.tasks = None;
+        self.services = None;
+    }
+
     pub fn poll(&mut self) {
         if let Some(p) = &mut self.startup {
             p.poll();
@@ -168,7 +179,15 @@ impl InventoryView {
 
     // ---- Startup section ----------------------------------------------------
 
-    pub fn startup_ui(&mut self, ui: &mut Ui, lang: Lang, backend: &Backend, system: Option<&SystemInfo>) {
+    pub fn startup_ui(
+        &mut self,
+        ui: &mut Ui,
+        lang: Lang,
+        backend: &Backend,
+        system: Option<&SystemInfo>,
+        mode: Mode,
+        queue: &mut ChangeQueue,
+    ) {
         let t = lang.inv();
         ui.heading(lang.strings().nav_startup);
         self.toolbar(ui, lang);
@@ -192,8 +211,8 @@ impl InventoryView {
         ui.separator();
         let facts = machine_facts(system);
         match self.tab {
-            StartupTab::Entries => self.entries_tab(ui, lang, &facts),
-            StartupTab::Tasks => self.tasks_tab(ui, lang, &facts),
+            StartupTab::Entries => self.entries_tab(ui, lang, &facts, mode, queue),
+            StartupTab::Tasks => self.tasks_tab(ui, lang, &facts, mode, queue),
         }
         if retry_clicked(ui, lang, &self.startup) || retry_clicked(ui, lang, &self.tasks) {
             self.startup = None;
@@ -202,7 +221,7 @@ impl InventoryView {
         }
     }
 
-    fn entries_tab(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts) {
+    fn entries_tab(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts, mode: Mode, queue: &mut ChangeQueue) {
         let t = lang.inv();
         let Some(list) = ready(ui, lang, &self.startup) else { return };
         let rows: Vec<usize> = (0..list.items.len())
@@ -250,6 +269,13 @@ impl InventoryView {
                 kv(ui, t.d_location, location_label(lang, it.location));
                 if it.location.display_only() {
                     ui.colored_label(ui.visuals().warn_fg_color, t.display_only);
+                } else {
+                    let enable = it.state == StartupState::Disabled;
+                    let c = lang.chg();
+                    let action =
+                        Action::SetStartupEnabled { location: it.location, name: it.name.clone(), enabled: enable };
+                    let label = if enable { c.enable_startup } else { c.disable_startup };
+                    queue_controls(ui, lang, mode, queue, &[(label.to_owned(), action)], startup_entry(it));
                 }
                 kb_detail(ui, lang, startup_entry(it), self.profile, facts);
             }
@@ -260,7 +286,7 @@ impl InventoryView {
         });
     }
 
-    fn tasks_tab(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts) {
+    fn tasks_tab(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts, mode: Mode, queue: &mut ChangeQueue) {
         let t = lang.inv();
         let Some(list) = ready(ui, lang, &self.tasks) else { return };
         let rows: Vec<usize> = (0..list.items.len())
@@ -323,6 +349,10 @@ impl InventoryView {
                 let when = |s: Option<i64>| s.map_or(t.never.to_owned(), format_datetime);
                 kv(ui, t.col_last_run, &when(task.last_run));
                 kv(ui, t.d_next_run, &when(task.next_run));
+                let c = lang.chg();
+                let action = Action::SetTaskEnabled { path: task.path.clone(), enabled: !task.enabled };
+                let label = if task.enabled { c.disable_task } else { c.enable_task };
+                queue_controls(ui, lang, mode, queue, &[(label.to_owned(), action)], task_entry(task));
                 kb_detail(ui, lang, task_entry(task), self.profile, facts);
             }
             _ => {
@@ -333,7 +363,15 @@ impl InventoryView {
 
     // ---- Services section ---------------------------------------------------
 
-    pub fn services_ui(&mut self, ui: &mut Ui, lang: Lang, backend: &Backend, system: Option<&SystemInfo>) {
+    pub fn services_ui(
+        &mut self,
+        ui: &mut Ui,
+        lang: Lang,
+        backend: &Backend,
+        system: Option<&SystemInfo>,
+        mode: Mode,
+        queue: &mut ChangeQueue,
+    ) {
         let t = lang.inv();
         ui.heading(lang.strings().nav_services);
         self.toolbar(ui, lang);
@@ -351,14 +389,14 @@ impl InventoryView {
         });
         ui.separator();
         let facts = machine_facts(system);
-        self.services_table(ui, lang, &facts);
+        self.services_table(ui, lang, &facts, mode, queue);
         if retry_clicked(ui, lang, &self.services) {
             self.services = None;
             self.activate_services(ui.ctx(), backend);
         }
     }
 
-    fn services_table(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts) {
+    fn services_table(&mut self, ui: &mut Ui, lang: Lang, facts: &MachineFacts, mode: Mode, queue: &mut ChangeQueue) {
         let t = lang.inv();
         let Some(list) = ready(ui, lang, &self.services) else { return };
         let rows: Vec<usize> = (0..list.items.len())
@@ -435,6 +473,23 @@ impl InventoryView {
                     let k = if facts.win11 == Some(true) { d.win11 } else { d.win10 };
                     kv(ui, t.d_default_start, start_label(lang, k));
                 }
+                match s.start.map(ServiceStart::from_kind) {
+                    Some(Some(current)) => {
+                        let options: Vec<(String, Action)> = ServiceStart::ALL
+                            .iter()
+                            .filter(|&&to| to != current)
+                            .map(|&to| {
+                                let a = Action::SetServiceStart { service: s.name.clone(), to };
+                                (start_label(lang, to.kind()).to_owned(), a)
+                            })
+                            .collect();
+                        queue_controls(ui, lang, mode, queue, &options, service_entry(s));
+                    }
+                    Some(None) => {
+                        ui.weak(lang.chg().queue_driver);
+                    }
+                    None => {}
+                }
                 kb_detail(ui, lang, service_entry(s), self.profile, facts);
             }
             _ => {
@@ -445,6 +500,34 @@ impl InventoryView {
 }
 
 // ---- helpers ------------------------------------------------------------------
+
+/// "Prepare a change" buttons of a detail panel. In read-only mode only a hint.
+fn queue_controls(
+    ui: &mut Ui,
+    lang: Lang,
+    mode: Mode,
+    queue: &mut ChangeQueue,
+    options: &[(String, Action)],
+    entry: Option<&'static Entry>,
+) {
+    let c = lang.chg();
+    ui.add_space(4.0);
+    if mode == Mode::ReadOnly {
+        ui.weak(c.queue_read_only);
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let is_service = options.iter().any(|(_, a)| matches!(a, Action::SetServiceStart { .. }));
+        ui.strong(if is_service { c.set_start } else { c.queue_title });
+        for (label, action) in options {
+            if queue.contains(action) {
+                ui.add_enabled(false, egui::Button::new(format!("✓ {label}"))).on_disabled_hover_text(c.queued);
+            } else if ui.button(label).clicked() {
+                queue.add(action.clone(), entry.map(|e| e.risk));
+            }
+        }
+    });
+}
 
 fn count<T>(load: &Load<T>) -> Option<usize> {
     match load {

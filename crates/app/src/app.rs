@@ -3,6 +3,7 @@
 use eframe::egui::{self, Color32, RichText, ThemePreference};
 use pcu_core::{Backend, ChassisKind, Mode, SysError, SystemInfo};
 
+use crate::changes_view::{ChangesView, Executor};
 use crate::disk_view::DiskView;
 use crate::i18n::{self, Lang, Strings};
 use crate::inventory_view::InventoryView;
@@ -54,8 +55,8 @@ impl Section {
             | Section::Performance
             | Section::Disks
             | Section::Startup
-            | Section::Services => None,
-            Section::History => Some(6),
+            | Section::Services
+            | Section::History => None,
             Section::Optimize => Some(7),
         }
     }
@@ -67,11 +68,14 @@ pub struct PcUpgradeApp {
     theme: ThemePreference,
     section: Section,
     mode: Mode,
-    apply_compiled: bool,
+    /// Whether "Apply" can be offered: the demo (in memory) or a build with `apply`.
+    can_apply: bool,
+    exec: Executor,
     system: Pending<Result<SystemInfo, SysError>>,
     perf: PerfView,
     disks: DiskView,
     inventory: InventoryView,
+    changes: ChangesView,
 }
 
 impl std::fmt::Debug for PcUpgradeApp {
@@ -86,7 +90,7 @@ impl std::fmt::Debug for PcUpgradeApp {
 }
 
 impl PcUpgradeApp {
-    pub fn new(ctx: &egui::Context, backend: Backend, lang: Lang, apply_compiled: bool) -> Self {
+    pub fn new(ctx: &egui::Context, backend: Backend, exec: Executor, lang: Lang) -> Self {
         use_monospace_as_symbol_fallback(ctx);
         let system = load_system(ctx, &backend);
         Self {
@@ -95,11 +99,13 @@ impl PcUpgradeApp {
             theme: ThemePreference::System,
             section: Section::Summary,
             mode: Mode::ReadOnly,
-            apply_compiled,
+            can_apply: exec.applier.is_some(),
+            exec,
             system,
             perf: PerfView::default(),
             disks: DiskView::default(),
             inventory: InventoryView::default(),
+            changes: ChangesView::default(),
         }
     }
 
@@ -117,8 +123,13 @@ impl PcUpgradeApp {
                     Mode::DryRun => (s.mode_dry_run, Color32::from_rgb(0x15, 0x65, 0xc0)),
                     Mode::Apply => (s.mode_apply, Color32::from_rgb(0xc6, 0x28, 0x28)),
                 };
-                let tip = if self.apply_compiled { s.mode_tooltip_apply } else { s.mode_tooltip_no_apply };
+                let tip = if self.can_apply { s.mode_tooltip_apply } else { s.mode_tooltip_no_apply };
                 badge(ui, text, color).on_hover_text(tip);
+                if self.changes.elevated() {
+                    let c = self.lang.chg();
+                    let tip = if self.is_demo() { c.elevated_tip_demo } else { c.elevated_tip };
+                    badge(ui, &format!("🛡 {}", c.elevated), Color32::from_rgb(0xb2, 0x6a, 0x00)).on_hover_text(tip);
+                }
                 if self.is_demo() {
                     badge(ui, s.demo_badge, Color32::from_rgb(0x8e, 0x24, 0xaa)).on_hover_text(s.demo_tooltip);
                 }
@@ -131,8 +142,13 @@ impl PcUpgradeApp {
         ui.add_space(4.0);
         for section in Section::ALL {
             let selected = self.section == section;
-            let button =
-                egui::Button::selectable(selected, section.label(s)).min_size(egui::vec2(ui.available_width(), 28.0));
+            let pending = self.changes.queue.len();
+            let label = if section == Section::History && pending > 0 {
+                format!("{} ({pending})", section.label(s))
+            } else {
+                section.label(s).to_owned()
+            };
+            let button = egui::Button::selectable(selected, label).min_size(egui::vec2(ui.available_width(), 28.0));
             if ui.add(button).clicked() {
                 self.section = section;
             }
@@ -157,14 +173,18 @@ impl PcUpgradeApp {
                     Pending::Ready(Ok(info)) => Some(info),
                     _ => None,
                 };
-                self.inventory.startup_ui(ui, self.lang, &self.backend, system);
+                self.inventory.startup_ui(ui, self.lang, &self.backend, system, self.mode, &mut self.changes.queue);
             }
             Section::Services => {
                 let system = match &self.system {
                     Pending::Ready(Ok(info)) => Some(info),
                     _ => None,
                 };
-                self.inventory.services_ui(ui, self.lang, &self.backend, system);
+                self.inventory.services_ui(ui, self.lang, &self.backend, system, self.mode, &mut self.changes.queue);
+            }
+            Section::History => {
+                let modes = Mode::available(self.can_apply);
+                self.changes.ui(ui, self.lang, &mut self.mode, modes, &self.backend, &self.exec);
             }
             Section::Settings => self.settings(ui),
             other => {
@@ -258,6 +278,10 @@ impl eframe::App for PcUpgradeApp {
             Section::Startup => self.inventory.activate_startup(ui.ctx(), &self.backend),
             Section::Services => self.inventory.activate_services(ui.ctx(), &self.backend),
             _ => {}
+        }
+        self.changes.poll(&self.exec);
+        if std::mem::take(&mut self.changes.system_changed) {
+            self.inventory.invalidate();
         }
         self.inventory.poll();
 
