@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+mod disk_view;
 mod i18n;
 mod perf_view;
 mod report;

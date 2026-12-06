@@ -3,6 +3,7 @@
 use eframe::egui::{self, Color32, RichText, ThemePreference};
 use pcu_core::{Backend, ChassisKind, Mode, SysError, SystemInfo};
 
+use crate::disk_view::DiskView;
 use crate::i18n::{self, Lang, Strings};
 use crate::perf_view::PerfView;
 use crate::worker::Pending;
@@ -47,8 +48,7 @@ impl Section {
     /// PLAN phase in which a placeholder section gets real content.
     fn planned_phase(self) -> Option<u8> {
         match self {
-            Section::Summary | Section::Settings | Section::Performance => None,
-            Section::Disks => Some(4),
+            Section::Summary | Section::Settings | Section::Performance | Section::Disks => None,
             Section::Startup | Section::Services => Some(5),
             Section::History => Some(6),
             Section::Optimize => Some(7),
@@ -65,6 +65,7 @@ pub struct PcUpgradeApp {
     apply_compiled: bool,
     system: Pending<Result<SystemInfo, SysError>>,
     perf: PerfView,
+    disks: DiskView,
 }
 
 impl std::fmt::Debug for PcUpgradeApp {
@@ -91,6 +92,7 @@ impl PcUpgradeApp {
             apply_compiled,
             system,
             perf: PerfView::default(),
+            disks: DiskView::default(),
         }
     }
 
@@ -142,6 +144,7 @@ impl PcUpgradeApp {
                 let demo = self.backend.name == "demo";
                 self.perf.ui(ui, self.lang, demo, system);
             }
+            Section::Disks => self.disks.ui(ui, self.lang, &self.backend),
             Section::Settings => self.settings(ui),
             other => {
                 ui.heading(other.label(s));
@@ -226,6 +229,10 @@ impl eframe::App for PcUpgradeApp {
             self.perf.deactivate();
         }
         self.perf.poll();
+        if self.section == Section::Disks {
+            self.disks.activate(ui.ctx(), &self.backend);
+        }
+        self.disks.poll();
 
         egui::Panel::top("top_bar").show(ui, |ui| {
             ui.add_space(4.0);
@@ -234,8 +241,8 @@ impl eframe::App for PcUpgradeApp {
         });
         egui::Panel::left("navigation").resizable(false).exact_size(170.0).show(ui, |ui| self.navigation(ui));
         egui::CentralPanel::default().show(ui, |ui| {
-            // The Performance view manages its own (virtualised) scroll areas.
-            if self.section == Section::Performance {
+            // These views manage their own (virtualised) scroll areas.
+            if matches!(self.section, Section::Performance | Section::Disks) {
                 self.content(ui);
             } else {
                 egui::ScrollArea::vertical().show(ui, |ui| self.content(ui));

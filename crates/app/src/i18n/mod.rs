@@ -1,11 +1,13 @@
 //! UI strings (ADR-010): one `Strings` struct, one `static` per language.
 //! A text missing in a language is a compile error.
 
+mod disk;
 mod en;
 mod es;
 mod findings;
 
-pub use findings::finding_text;
+pub use disk::{cleanup_text, format_count, media_label, risk_label, storage_finding_text};
+pub use findings::{FindingText, finding_text};
 
 use pcu_core::UiLanguage;
 

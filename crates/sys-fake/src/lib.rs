@@ -6,7 +6,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+mod disk;
+
+pub use disk::{FakeDisks, FakeItem};
+
 use pcu_core::diagnose::{AntivirusProduct, BrowserExtensions, DiagnosticsSource};
+use pcu_core::disk::{DirEntry, DirLister, Volume, VolumeSource};
 use pcu_core::perf::{
     DiskActivity, GpuProcess, ImageInfo, MemoryStatus, PerfOptions, PerfProbe, PerfSource, RawProcess, RawSnapshot,
     ServiceProcess, SystemCounters,
@@ -56,6 +61,7 @@ pub struct Scenario {
     pub load: FakeLoad,
     pub antivirus: Vec<AntivirusProduct>,
     pub extensions: Vec<BrowserExtensions>,
+    pub disks: FakeDisks,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -223,6 +229,7 @@ impl Scenario {
             },
             antivirus: vec![av("Windows Defender", true), av("Demo AV", true)],
             extensions: vec![BrowserExtensions { browser_image: "chrome.exe", count: 18 }],
+            disks: FakeDisks::gaming_desktop(),
         }
     }
 
@@ -288,6 +295,7 @@ impl Scenario {
             },
             antivirus: vec![av("Windows Defender", true)],
             extensions: vec![BrowserExtensions { browser_image: "msedge.exe", count: 3 }],
+            disks: FakeDisks::low_ram_laptop(),
         }
     }
 }
@@ -297,20 +305,44 @@ impl Scenario {
 pub struct FakeSystem {
     scenario: Arc<Scenario>,
     fail_with: Option<SysError>,
+    fs: disk::FakeFs,
 }
 
 impl FakeSystem {
     pub fn new(scenario: Scenario) -> Self {
-        Self { scenario: Arc::new(scenario), fail_with: None }
+        Self::build(scenario, None)
     }
 
     /// Makes every fallible call return `err`, to test error paths in the UI.
     pub fn failing(scenario: Scenario, err: SysError) -> Self {
-        Self { scenario: Arc::new(scenario), fail_with: Some(err) }
+        Self::build(scenario, Some(err))
+    }
+
+    fn build(scenario: Scenario, fail_with: Option<SysError>) -> Self {
+        let fs = disk::FakeFs::new(&scenario.disks);
+        Self { scenario: Arc::new(scenario), fail_with, fs }
     }
 
     fn check(&self) -> Result<(), SysError> {
         self.fail_with.clone().map_or(Ok(()), Err)
+    }
+}
+
+impl VolumeSource for FakeSystem {
+    fn volumes(&self) -> Result<Vec<Volume>, SysError> {
+        self.check()?;
+        Ok(self.scenario.disks.volumes.clone())
+    }
+}
+
+impl DirLister for FakeSystem {
+    fn list(&self, path: &str, visit: &mut dyn FnMut(&DirEntry<'_>)) -> Result<(), SysError> {
+        self.check()?;
+        self.fs.list(path, visit)
+    }
+
+    fn reports_allocation(&self) -> bool {
+        true
     }
 }
 
@@ -482,7 +514,14 @@ impl PerfProbe for FakeProbe {
 /// Builds a complete [`Backend`] from a scenario.
 pub fn backend(scenario: Scenario) -> Backend {
     let fake = Arc::new(FakeSystem::new(scenario));
-    Backend { name: "demo", system: fake.clone(), perf: fake.clone(), diagnostics: fake }
+    Backend {
+        name: "demo",
+        system: fake.clone(),
+        perf: fake.clone(),
+        diagnostics: fake.clone(),
+        volumes: fake.clone(),
+        dirs: fake,
+    }
 }
 
 #[cfg(test)]

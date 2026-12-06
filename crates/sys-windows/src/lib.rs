@@ -9,12 +9,14 @@
 
 mod diagnostics;
 mod dialog;
+mod dirscan;
 mod pdh;
 mod perf;
 mod process;
 mod registry;
 mod services;
 mod system;
+mod volumes;
 
 use std::sync::Arc;
 
@@ -22,8 +24,10 @@ use pcu_core::Backend;
 
 pub use diagnostics::WindowsDiagnostics;
 pub use dialog::save_file_dialog;
+pub use dirscan::{FindLister, HandleLister};
 pub use perf::WindowsPerf;
 pub use system::WindowsSystem;
+pub use volumes::WindowsVolumes;
 
 /// Builds the real, read-only [`Backend`].
 pub fn backend() -> Backend {
@@ -32,6 +36,8 @@ pub fn backend() -> Backend {
         system: Arc::new(WindowsSystem),
         perf: Arc::new(WindowsPerf),
         diagnostics: Arc::new(WindowsDiagnostics),
+        volumes: Arc::new(WindowsVolumes),
+        dirs: Arc::new(HandleLister),
     }
 }
 

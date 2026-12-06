@@ -8,12 +8,15 @@
 
 mod backend;
 pub mod diagnose;
+pub mod disk;
 mod error;
 pub mod group;
 pub mod known;
 mod mode;
 pub mod perf;
+pub mod scan;
 mod system;
+pub mod treemap;
 
 pub use backend::Backend;
 pub use error::SysError;

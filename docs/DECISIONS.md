@@ -121,3 +121,17 @@
   - Exportar informe: `GetSaveFileNameW` (comdlg32, sin crates) en un hilo de trabajo y `std::fs::write` a la ruta que elige el usuario. Es un archivo del usuario, no estado del sistema: no va tras la feature `apply`.
 - **Alternativas:** `sysinfo` (descartado en ADR-014); calcular tasas en el backend (duplicaría la lógica en el simulado y no se podría probar sin Windows); `rfd` para el diálogo (dependencias extra).
 - **Consecuencias:** coste medido ~5,6 ms por muestra (224 procesos; +1 ms con GPU). La primera muestra en frío tarda ~2 s (recursos de versión de todos los ejecutables); ocurre en el hilo de fondo y la vista muestra «Midiendo…». La tabla `core::known` es provisional: la sustituye la base de conocimiento (fase 5), que además comprobará el editor.
+
+## ADR-019 — Escaneo de disco: enumeración por handle, motor en `core` · Aceptada (2026-12-06)
+- **Medida** (release, `measure_listers` en `sys-windows`, 8 hilos, NVMe, solo lectura; ronda fría y dos en caliente):
+
+  | Carpeta | Archivos | A `FindFirstFileExW` (frío / caliente) | B `GetFileInformationByHandleEx` (frío / caliente) |
+  |---|---|---|---|
+  | `C:\Windows` | 221 k | 6,7 s / 3,7 s | 3,5 s / 3,4 s |
+  | perfil de usuario | 979 k | 16,1 s / 7,6 s | 6,7 s / 6,8-7,5 s |
+
+- **Decisión:** se usa **B** (`FileIdExtdDirectoryInfo` en lotes de 64 KiB; si el sistema de archivos no lo admite, `FileFullDirectoryInfo` sin ids). Igual o más rápida y, además, da el tamaño en disco y el File ID: en `C:\Windows` evita contar dos veces 29 608 hard links (6,6 GB de WinSxS). A queda en el código solo para repetir la medida.
+- **Diseño:** el backend solo lista **un** directorio (`DirLister`); paralelismo, cancelación, progreso, árbol, clasificación y propuestas viven en `core` y se prueban con el backend simulado. Memoria acotada: cada carpeta es un nodo, pero solo se guardan por nombre los 16 archivos mayores de cada una (el resto se suma) y un top 100 global. Hard links: conjunto de File IDs en 16 fragmentos con `Mutex`, solo durante el escaneo.
+- **Tipo de unidad:** `IOCTL_STORAGE_QUERY_PROPERTY` sobre `\.\X:` abierto con acceso 0 (seek penalty → HDD; bus NVMe/SATA). Verificado en el equipo de desarrollo: NVMe, HDD y SSD SATA detectados bien.
+- **Alternativas:** MFT (`FSCTL_ENUM_USN_DATA`): más rápida, pero exige administrador y solo NTFS; se reconsidera con el broker (fase 6+).
+- **Consecuencias:** `CreateFileW`, `DeviceIoControl` y `GetFileInformationByHandleEx` se usan solo con acceso de lectura/consulta; no están en la lista negra de la barrera `apply`. Las categorías son propuestas: el borrado (con vista previa y deshacer) es trabajo de la fase 7 sobre el motor de acciones de la fase 6.

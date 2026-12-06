@@ -3,12 +3,13 @@ use std::sync::Arc;
 
 use crate::SystemInfoSource;
 use crate::diagnose::DiagnosticsSource;
+use crate::disk::{DirLister, VolumeSource};
 use crate::perf::PerfSource;
 
 /// The set of read-only data sources chosen at start-up (real or simulated).
 ///
 /// One field per domain so each view depends only on what it uses
-/// (ARCHITECTURE §3). New domains (`VolumeSource`...) are added here in their
+/// (ARCHITECTURE §3). New domains (`Applier`...) are added here in their
 /// phase. Write access (`Applier`) is never part of this struct.
 #[derive(Clone)]
 pub struct Backend {
@@ -17,6 +18,8 @@ pub struct Backend {
     pub system: Arc<dyn SystemInfoSource>,
     pub perf: Arc<dyn PerfSource>,
     pub diagnostics: Arc<dyn DiagnosticsSource>,
+    pub volumes: Arc<dyn VolumeSource>,
+    pub dirs: Arc<dyn DirLister>,
 }
 
 impl fmt::Debug for Backend {

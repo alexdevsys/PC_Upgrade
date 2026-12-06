@@ -11,7 +11,7 @@ use pcu_core::group::{AppGroup, AppKind, CpuAverager, group_processes};
 use pcu_core::perf::{PerfSample, ProcessStat, SystemPoint};
 use pcu_core::{Backend, SysError, SystemInfo};
 
-use crate::i18n::{Lang, Strings, finding_text, format_bytes, format_percent, format_rate};
+use crate::i18n::{FindingText, Lang, Strings, finding_text, format_bytes, format_percent, format_rate};
 use crate::report::{self, ReportInput};
 use crate::sampler::{INTERVALS_MS, LiveSampler};
 use crate::worker::Pending;
@@ -516,22 +516,7 @@ impl PerfView {
             ui.label(s.diag_none);
         }
         for f in &self.findings {
-            let text = finding_text(lang, f);
-            let (label, color) = match f.severity() {
-                Severity::Info => (s.sev_info, Color32::from_rgb(0x15, 0x65, 0xc0)),
-                Severity::Warning => (s.sev_warning, Color32::from_rgb(0xef, 0x6c, 0x00)),
-                Severity::Problem => (s.sev_problem, Color32::from_rgb(0xc6, 0x28, 0x28)),
-            };
-            egui::Frame::group(ui.style()).stroke(Stroke::new(1.0, color)).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(label).color(color).strong());
-                    ui.strong(&text.title);
-                });
-                ui.label(&text.detail);
-                ui.label(RichText::new(format!("{}: {}", s.diag_recommendation, text.advice)).italics());
-            });
-            ui.add_space(4.0);
+            finding_card(ui, s, f.severity(), &finding_text(lang, f));
         }
 
         ui.add_space(8.0);
@@ -753,4 +738,23 @@ fn sparkline(ui: &mut Ui, values: impl Iterator<Item = f32>, max: f32, color: Co
         .map(|(i, v)| egui::pos2(x0 + step * i as f32, rect.bottom() - (v / max).clamp(0.0, 1.0) * rect.height()))
         .collect();
     painter.line(points, Stroke::new(1.5, color));
+}
+
+/// One finding as a framed card coloured by severity (also used by the Disks view).
+pub fn finding_card(ui: &mut Ui, s: &Strings, severity: Severity, text: &FindingText) {
+    let (label, color) = match severity {
+        Severity::Info => (s.sev_info, Color32::from_rgb(0x15, 0x65, 0xc0)),
+        Severity::Warning => (s.sev_warning, Color32::from_rgb(0xef, 0x6c, 0x00)),
+        Severity::Problem => (s.sev_problem, Color32::from_rgb(0xc6, 0x28, 0x28)),
+    };
+    egui::Frame::group(ui.style()).stroke(Stroke::new(1.0, color)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(label).color(color).strong());
+            ui.strong(&text.title);
+        });
+        ui.label(&text.detail);
+        ui.label(RichText::new(format!("{}: {}", s.diag_recommendation, text.advice)).italics());
+    });
+    ui.add_space(4.0);
 }

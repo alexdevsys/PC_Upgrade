@@ -3,8 +3,8 @@
 > Documento vivo. Se actualiza al cerrar cada fase o bloque. Lo justo para retomar en una sesión nueva.
 
 ## Estado actual
-- **Fase actual:** 3 cerrada (pendiente de revisión del usuario: probar la vista Rendimiento con `--demo` y en real) → siguiente: **Fase 4**.
-- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 4». Para la fase 4 basta con leer además `ARCHITECTURE.md` §3-§4 y §10, y `WINDOWS_APIS.md` §11-§12.
+- **Fase actual:** 4 cerrada (pendiente de revisión del usuario: probar la vista Discos con `--demo` y en real) → siguiente: **Fase 5**.
+- **Siguiente paso:** en una sesión nueva, «Lee CLAUDE.md, docs/PLAN.md y docs/DECISIONS.md y haz la fase 5». Para la fase 5 basta con leer además `ARCHITECTURE.md` §3, `WINDOWS_APIS.md` §8-§10 y `KNOWLEDGE_BASE.md`.
 - **Código:** `crates/{core,sys-windows,sys-fake,app}` (ADR-015). Verificación: `scripts/verify.ps1` (`-Quick` para el ciclo interno). Medidas: `scripts/measure-baseline.ps1`.
 - **Documentos técnicos:** `ARCHITECTURE.md` (diseño), `WINDOWS_APIS.md` (APIs por función), `KNOWLEDGE_BASE.md` (formato), `LEGACY_REVIEW.md` (scripts antiguos). Todos se leen por secciones.
 - **Puntos marcados [verificar]** en `WINDOWS_APIS.md`: confirmarlos con código en su fase antes de depender de ellos (el de ADR-011 ya está resuelto en ADR-017).
@@ -46,12 +46,13 @@ Leyenda: ☐ pendiente · ◐ en curso · ☑ hecha. Ninguna fase modifica el si
 - ☑ Informe Markdown/JSON con diálogo nativo «Guardar como»: sin rutas, usuario, nombre del equipo ni PID (test que lo vigila).
 - Sin verificar a mano: el aspecto de la UI (no se pudo controlar el exe portable con computer-use). Exe release: 5,72 MB (+0,4 MB).
 
-### ☐ Fase 4 — Analizador de discos
-- ☐ Escaneo paralelo con `FindFirstFileExW` (LARGE_FETCH, info básica) **o** `GetFileInformationByHandleEx` por directorio (da también el tamaño en disco): medir ambos (WINDOWS_APIS §12). Sin seguir junctions/symlinks, sin congelar la UI, cancelable, menos hilos en HDD.
-- ☐ Árbol de tamaños, top N archivos/carpetas, mapa (treemap), tamaño lógico vs en disco.
-- ☐ Categorías detectadas: temporales, cachés de navegadores/apps, instaladores, volcados, Windows.old, etc. Solo **propuestas**.
-- ☐ Tipo de unidad (HDD / SSD SATA / NVMe) y avisos (juegos o bibliotecas pesadas en HDD).
-- ☐ (Opcional, con elevación) lectura de la MFT para escaneos ultrarrápidos.
+### ☑ Fase 4 — Analizador de discos
+- ☑ Motor de escaneo en `core::scan` (paralelo, pila LIFO compartida, cancelable, progreso por atómicos; 2 hilos en HDD, ≤8 en SSD) sobre un trait `DirLister` de un solo directorio. Medidos A (`FindFirstFileExW`) y B (`GetFileInformationByHandleEx`): se queda **B** (ADR-019). No sigue reparse points; hard links contados una vez (por File ID); rutas `\?\`.
+- ☑ Vista Discos: unidades con tipo y uso, árbol virtualizado (carpetas + archivos mayores + «otros archivos»), 100 archivos más grandes, treemap de dos niveles (squarified, `core::treemap`) con zoom por clic, conmutador tamaño lógico / en disco.
+- ☑ Categorías (`core::disk::classify`, reglas en una tabla): temporales de usuario y Windows, cachés de navegadores, sombreadores y apps, Windows Update, Optimización de distribución, volcados, informes de errores, Windows.old, Papelera e instaladores en Descargas. Solo **propuestas**, con riesgo y explicación; nada se borra.
+- ☑ Tipo de unidad (HDD / SSD SATA / NVMe / otros) por IOCTL sin admin. Avisos: poco espacio libre, Windows en HDD, bibliotecas de juegos ≥5 GB en HDD (sugiere el SSD si lo hay).
+- ☐ (Opcional) lectura de la MFT: aplazada, necesita el broker elevado (fase 6+). Las carpetas sin acceso se cuentan y se indican.
+- Sin verificar a mano: el aspecto de la vista (computer-use no puede controlar el exe portable). Exe release: 5,96 MB (+0,24 MB).
 
 ### ☐ Fase 5 — Inventario: inicio, tareas, servicios y procesos (solo lectura)
 - ☐ Programas de inicio (registro, carpetas, StartupApproved), tareas programadas (incluidas ocultas y de terceros), servicios con su tipo de inicio y dependencias.
